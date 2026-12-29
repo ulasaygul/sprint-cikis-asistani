@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.16 • 29.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.17 • 29.12</p>
         </div>
       </div>
 
@@ -124,6 +124,16 @@
     <section class="relative w-full aspect-[9/16] max-h-[68vh] mx-auto rounded-3xl overflow-hidden bg-black border border-slate-800 shadow-2xl">
       <video id="liveVideo" autoplay playsinline muted class="w-full h-full object-contain bg-black"></video>
       <canvas id="livePoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-10"></canvas>
+
+      <button
+        id="liveAnalyzeToggleBtn"
+        type="button"
+        aria-pressed="true"
+        class="hidden absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-[10px] font-bold text-slate-200/85 hover:bg-black/75 active:scale-95 transition flex items-center gap-1.5 backdrop-blur-[2px]"
+      >
+        <span id="liveAnalyzeDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+        <span id="liveAnalyzeLabel">Analiz: Açık</span>
+      </button>
 
       <div id="flashOverlay" class="pointer-events-none hidden absolute inset-0 bg-emerald-300 z-30"></div>
       <div id="setFlashOverlay" class="pointer-events-none hidden absolute inset-0 bg-amber-400 z-20"></div>
@@ -157,7 +167,7 @@
         </div>
       </div>
 
-      <div id="recordingOverlay" class="hidden pointer-events-none absolute top-3 left-3 right-3 flex items-center justify-between z-20">
+      <div id="recordingOverlay" class="hidden pointer-events-none absolute top-3 left-3 right-28 flex items-center justify-between z-20">
         <div id="recBadge" class="flex items-center gap-2 px-3 py-1 rounded-full bg-red-600/95 text-white text-xs font-black tracking-wide shadow-lg">
           <span class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span>
           <span id="recBadgeText">KAYIT</span>
@@ -259,14 +269,6 @@
           <button type="button" data-speed="0.5" class="speed-opt py-2 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300">0.5x</button>
           <button type="button" data-speed="1" class="speed-opt py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">1x</button>
         </div>
-      </div>
-
-      <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">
-        <div>
-          <span class="text-xs font-bold text-slate-200 block">7 Faz + Çift Bacak Analizi</span>
-          <span id="poseSummaryText" class="text-[11px] text-slate-400">Tekrar ekranındaki Analiz Et butonuyla aç/kapa.</span>
-        </div>
-        <button id="togglePoseOverlayBtn" type="button" class="px-3.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-xs font-bold text-cyan-300">Açık</button>
       </div>
     </section>
   </div>
@@ -617,7 +619,6 @@
         const key = state.phaseMode === 'auto' ? state.phaseKey : state.phaseMode;
         const target = PHASE_TARGETS[key] || PHASE_TARGETS.kurulum;
         if (byId('phaseNotePill')) byId('phaseNotePill').textContent = (state.phaseMode === 'auto' ? 'Oto · ' : '') + target.name;
-        if (byId('poseSummaryText')) byId('poseSummaryText').textContent = 'Aktif faz: ' + target.name + ' • Max FPS otomatik';
         document.querySelectorAll('.phase-opt').forEach((b) => {
           const active = b.dataset.phase === state.phaseMode;
           b.className = active
@@ -648,7 +649,6 @@
         if (left && !right) return 15;
         if (!left && right) return 16;
 
-        // MediaPipe'ta z negatifse kameraya daha yakındır
         const lz = typeof left.z === 'number' ? left.z : 0;
         const rz = typeof right.z === 'number' ? right.z : 0;
         if (Math.abs(lz - rz) > 0.04) {
@@ -662,7 +662,6 @@
       function measureReactionFromLandmarks(lm) {
         if (!lm || state.reactionMs !== null) return;
 
-        // Hazır/kurulum sırasında kameraya en yakın eli seç ve referansını al
         if (state.shotPerfMs === null) {
           const idx = pickNearestHandIndex(lm);
           if (idx !== null && lm[idx]) {
@@ -699,7 +698,7 @@
       }
 
       function updateAutoPhase(leftAnkle, rightAnkle, shoulder, hip, videoTime) {
-        if (state.phaseMode !== 'auto' || !leftAnkle || !rightAnkle || !hip) return;
+        if (!state.poseOverlayEnabled || state.phaseMode !== 'auto' || !leftAnkle || !rightAnkle || !hip) return;
         if (videoTime < state.lastStepTime) { resetPhaseTracker(); return; }
         if (state.baseHipY === null) state.baseHipY = hip.y;
         if (state.baseHipX === null) state.baseHipX = hip.x;
@@ -849,7 +848,7 @@
             measureReactionFromLandmarks(lastLandmarks);
             const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
             const vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
-            if (vid && state.phaseMode === 'auto') {
+            if (vid && state.poseOverlayEnabled && state.phaseMode === 'auto') {
               const lm = lastLandmarks, leftStance = lm[27].y >= lm[28].y;
               updateAutoPhase(lm[27], lm[28], leftStance ? lm[11] : lm[12], leftStance ? lm[23] : lm[24], vid.currentTime || 0);
             }
@@ -899,14 +898,21 @@
 
       function syncAnalyzeUI() {
         const on = state.poseOverlayEnabled;
-        const menuBtn = byId('togglePoseOverlayBtn'), modalBtn = byId('modalAnalyzeToggleBtn');
+        const liveBtn = byId('liveAnalyzeToggleBtn');
+        const liveDot = byId('liveAnalyzeDot');
+        const liveLbl = byId('liveAnalyzeLabel');
+        const modalBtn = byId('modalAnalyzeToggleBtn');
         const dot = byId('modalAnalyzeDot'), lbl = byId('modalAnalyzeLabel');
-        if (menuBtn) {
-          menuBtn.textContent = on ? 'Açık' : 'Kapalı';
-          menuBtn.className = on
-            ? 'px-3.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-xs font-bold text-cyan-300'
-            : 'px-3.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-slate-400';
+
+        if (liveBtn) {
+          liveBtn.setAttribute('aria-pressed', String(on));
+          liveBtn.className = on
+            ? (mediaStream ? '' : 'hidden ') + 'absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full bg-emerald-950/75 border border-emerald-400/60 text-[10px] font-bold text-emerald-200 hover:bg-emerald-900/85 active:scale-95 transition flex items-center gap-1.5 backdrop-blur-[2px]'
+            : (mediaStream ? '' : 'hidden ') + 'absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-[10px] font-bold text-slate-300/85 hover:bg-black/75 active:scale-95 transition flex items-center gap-1.5 backdrop-blur-[2px]';
         }
+        if (liveDot) liveDot.className = on ? 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block' : 'w-1.5 h-1.5 rounded-full bg-slate-400 inline-block';
+        if (liveLbl) liveLbl.textContent = on ? 'Analiz: Açık' : 'Analiz: Kapalı';
+
         if (modalBtn) {
           modalBtn.setAttribute('aria-pressed', String(on));
           modalBtn.className = on
@@ -926,6 +932,9 @@
           ['livePoseCanvas', 'replayPoseCanvas'].forEach((id) => {
             const c = byId(id); if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
           });
+          if (mediaStream && state.shotPerfMs !== null && state.reactionMs === null) {
+            ensurePose().then(() => startPoseLoop());
+          }
         } else {
           ensurePose().then(() => startPoseLoop());
         }
@@ -967,6 +976,7 @@
         stopPoseLoop();
         byId('fullscreenReplayModal').classList.remove('is-open');
         byId('replayVideo').pause();
+        if (mediaStream && state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop());
       }
 
       function stopSeq(msg) {
@@ -1096,6 +1106,7 @@
           byId('cameraDot').className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
           const fpsLabel = state.actualFps ? ' · ' + state.actualFps + ' FPS' : '';
           byId('cameraStateText').textContent = 'Kamera: ' + (state.facingMode === 'environment' ? 'Arka' : 'Ön') + fpsLabel;
+          syncAnalyzeUI();
           if (state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop());
         } catch (e) { showToast('Kamera açılamadı (' + (e.name || 'hata') + '). Sadece Ses Modu aktif.', 'warning'); }
       }
@@ -1141,7 +1152,7 @@
       };
 
       const toggleAnalyze = () => { state.poseOverlayEnabled = !state.poseOverlayEnabled; syncAnalyzeUI(); };
-      byId('togglePoseOverlayBtn').onclick = toggleAnalyze;
+      byId('liveAnalyzeToggleBtn').onclick = toggleAnalyze;
       byId('modalAnalyzeToggleBtn').onclick = toggleAnalyze;
 
       byId('modalManualBtn').onclick = () => {
