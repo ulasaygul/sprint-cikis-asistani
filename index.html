@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -120,7 +119,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.5 • 29.12</p>
         </div>
       </div>
 
@@ -164,6 +163,7 @@
         muted
         class="w-full h-full object-cover"
       ></video>
+      <canvas id="livePoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-10"></canvas>
 
       <!-- Yeşil Çıkış Flaşı & Amber Hazır Flaşı (pointer-events-none ile tıklamayı asla engellemez) -->
       <div id="flashOverlay" class="pointer-events-none hidden absolute inset-0 bg-emerald-300 z-30"></div>
@@ -362,6 +362,33 @@
           <button type="button" data-speed="1" class="speed-opt py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300 transition">1x</button>
         </div>
       </div>
+
+      <!-- 7 Aşamalı Faz & Çift Bacak Analizi -->
+      <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-200">7 Faz &amp; Çift Bacak Analizi</span>
+          <button
+            id="togglePoseOverlayBtn"
+            type="button"
+            class="px-3 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-[11px] font-bold text-cyan-300 transition"
+          >
+            Açık
+          </button>
+        </div>
+        <div class="grid grid-cols-4 gap-1">
+          <button type="button" data-phase="auto" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-200">Oto</button>
+          <button type="button" data-phase="0" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Kurulum</button>
+          <button type="button" data-phase="1" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Hazır</button>
+          <button type="button" data-phase="2" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Takoz</button>
+          <button type="button" data-phase="3" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Adım 1</button>
+          <button type="button" data-phase="4" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Adım 2</button>
+          <button type="button" data-phase="5" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Adım 3</button>
+          <button type="button" data-phase="6" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Adım 4+</button>
+        </div>
+        <p id="poseSummaryText" class="text-[11px] text-slate-400">
+          Destek/itiş hattı (bilek–diz–kalça–omuz) ile savrulan bacak açısı hazır.
+        </p>
+      </div>
     </section>
 
     <footer class="mt-auto pt-1 text-center text-[10px] text-slate-500">
@@ -379,6 +406,7 @@
       muted
       class="w-full h-full object-contain bg-black"
     ></video>
+    <canvas id="replayPoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-[5]"></canvas>
 
     <!-- Üst Yüzen Kontroller -->
     <div class="pointer-events-none absolute top-0 left-0 right-0 flex items-start justify-between gap-2 p-3 sm:p-4 z-10">
@@ -389,6 +417,9 @@
         </span>
         <span id="replayHoldPill" class="hidden px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-amber-400/40 text-amber-300 text-xs font-extrabold tabular-nums">
           Bekleme: 2.43 sn
+        </span>
+        <span id="replayPhasePill" class="px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-cyan-400/40 text-cyan-300 text-xs font-extrabold">
+          Faz: Kurulum
         </span>
       </div>
 
@@ -461,8 +492,24 @@
         maxRandomDelay: 3.0,
         facingMode: 'environment',
         isRunning: false,
-        lastHoldDurationSec: null
+        lastHoldDurationSec: null,
+        poseOverlayEnabled: true,
+        phaseMode: 'auto',
+        detectedPhase: 0,
+        lastAnkleDiff: 0,
+        lastPhaseTime: 0,
+        prevReplayTime: 0
       };
+
+      const PHASE_LABELS = [
+        'Kurulum',
+        'Hazır',
+        'Takoz Çıkış',
+        'Adım 1',
+        'Adım 2',
+        'Adım 3',
+        'Adım 4+'
+      ];
 
       let audioCtx = null;
       let reverbBuffer = null;
@@ -476,6 +523,8 @@
       let holdTimeout = null;
       let recordProgressInterval = null;
       let recordStopTimeout = null;
+      let poseInstance = null;
+      let poseLoading = false;
 
       const byId = (id) => document.getElementById(id);
 
@@ -492,6 +541,7 @@
       const dismissToastBtn = byId('dismissToastBtn');
 
       const liveVideo = byId('liveVideo');
+      const livePoseCanvas = byId('livePoseCanvas');
       const flashOverlay = byId('flashOverlay');
       const setFlashOverlay = byId('setFlashOverlay');
       const cameraPlaceholder = byId('cameraPlaceholder');
@@ -528,12 +578,16 @@
       const testSetSoundBtn = byId('testSetSoundBtn');
       const voiceStatusText = byId('voiceStatusText');
       const testSoundBtn = byId('testSoundBtn');
+      const togglePoseOverlayBtn = byId('togglePoseOverlayBtn');
+      const poseSummaryText = byId('poseSummaryText');
 
       // Modal Referansları
       const fullscreenReplayModal = byId('fullscreenReplayModal');
       const replayVideo = byId('replayVideo');
+      const replayPoseCanvas = byId('replayPoseCanvas');
       const replaySpeedPill = byId('replaySpeedPill');
       const replayHoldPill = byId('replayHoldPill');
+      const replayPhasePill = byId('replayPhasePill');
       const modalRepeatBtn = byId('modalRepeatBtn');
       const modalCloseBtn = byId('modalCloseBtn');
       const modalPlayPauseBtn = byId('modalPlayPauseBtn');
@@ -583,6 +637,19 @@
         cameraStateText.textContent = label;
       }
 
+      function updatePhasePill() {
+        const idx = state.phaseMode === 'auto' ? state.detectedPhase : Number(state.phaseMode);
+        const label = PHASE_LABELS[idx] || PHASE_LABELS[0];
+        if (replayPhasePill) replayPhasePill.textContent = `Faz: ${label}`;
+      }
+
+      function resetPhaseCounter() {
+        state.detectedPhase = 0;
+        state.lastAnkleDiff = 0;
+        state.lastPhaseTime = 0;
+        updatePhasePill();
+      }
+
       // -----------------------------------------------------------------------
       // 3. WEB AUDIO API (3 KATMANLI YANKILI SİLAH, DÜDÜK, BİP)
       // -----------------------------------------------------------------------
@@ -618,7 +685,6 @@
       function getReverbBuffer(ctx) {
         if (reverbBuffer) return reverbBuffer;
         try {
-          // Kısa ve sıkı Magnum yankısı (0.45 sn, hızlı sönümleme)
           const duration = 0.45;
           const length = Math.floor(ctx.sampleRate * duration);
           const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
@@ -643,12 +709,10 @@
         try {
           const now = ctx.currentTime;
 
-          // Sıcak WaveShaper soft-clipper / doygunluk eğrisi
           const clipper = ctx.createWaveShaper();
           clipper.curve = makeSoftClipCurve(24);
           clipper.oversample = '2x';
 
-          // Hızlı DynamicsCompressor (mobil hoparlörde bozulmadan yüksek vuruş)
           const compressor = ctx.createDynamicsCompressor();
           compressor.threshold.setValueAtTime(-12, now);
           compressor.knee.setValueAtTime(8, now);
@@ -663,7 +727,6 @@
           compressor.connect(masterGain);
           masterGain.connect(ctx.destination);
 
-          // Sıkı 0.45 sn ConvolverNode, düşük wet oranı (0.20)
           let convolver = null;
           const ir = getReverbBuffer(ctx);
           if (ir) {
@@ -675,7 +738,6 @@
             wetGain.connect(clipper);
           }
 
-          // Katman 1 (Transient Crack): 0.015 sn çok keskin highpass (~1800Hz) süpersonik çatlama
           const crackLen = Math.max(1, Math.floor(ctx.sampleRate * 0.015));
           const crackBuf = ctx.createBuffer(1, crackLen, ctx.sampleRate);
           const crackData = crackBuf.getChannelData(0);
@@ -695,7 +757,6 @@
           crackGain.connect(clipper);
           crackSrc.start(now);
 
-          // Katman 2 (Mid-Body Blast): 0.16 sn güçlü bandpass (~680Hz, Q=0.8) gövdeli patlama
           const blastLen = Math.floor(ctx.sampleRate * 0.16);
           const blastBuf = ctx.createBuffer(1, blastLen, ctx.sampleRate);
           const blastData = blastBuf.getChannelData(0);
@@ -717,7 +778,6 @@
           if (convolver) blastGain.connect(convolver);
           blastSrc.start(now);
 
-          // Katman 3 (Magnum Low-End Punch / Kick): 195Hz -> 30Hz (0.14 sn) göğse vuran ağır kick
           const boomOsc = ctx.createOscillator();
           boomOsc.type = 'triangle';
           boomOsc.frequency.setValueAtTime(195, now);
@@ -730,7 +790,6 @@
           boomOsc.start(now);
           boomOsc.stop(now + 0.17);
 
-          // Katman 4 (Barrel Tail / Tight Compression): 0.28 sn lowpass sweep (2400Hz -> 320Hz) namlu kuyruğu
           const tailLen = Math.floor(ctx.sampleRate * 0.28);
           const tailBuf = ctx.createBuffer(1, tailLen, ctx.sampleRate);
           const tailData = tailBuf.getChannelData(0);
@@ -1025,6 +1084,7 @@
           if (cameraPlaceholder) cameraPlaceholder.classList.add('hidden');
           updateCameraStatus(true, `Kamera: ${state.facingMode === 'environment' ? 'Arka' : 'Ön'}`);
           showToast('Kamera açıldı. BAŞLAT tuşuyla çıkışını kaydedebilirsin.', 'success');
+          if (state.poseOverlayEnabled) ensurePoseEngine();
         } catch (err) {
           console.warn('startCamera error:', err);
           setAudioOnlyFallback('Kamera izni verilmedi veya cihaz kamerası meşgul. Sadece Ses Modu ile devam edebilirsin.');
@@ -1045,7 +1105,117 @@
       }
 
       // -----------------------------------------------------------------------
-      // 7. TAM EKRAN TEKRAR MODALI KONTROLLERİ
+      // 7. ÇİFT BACAK & 7 FAZ ÇİZİM KATMANI (OPSİYONEL MEDIAPIPE)
+      // -----------------------------------------------------------------------
+      function syncCanvas(videoEl, canvasEl) {
+        if (!videoEl || !canvasEl) return;
+        const rect = videoEl.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          canvasEl.width = Math.round(rect.width);
+          canvasEl.height = Math.round(rect.height);
+        }
+      }
+
+      function drawDualLegOverlay(canvas, landmarks) {
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (!state.poseOverlayEnabled || !landmarks || landmarks.length < 29) return;
+
+        const w = canvas.width;
+        const h = canvas.height;
+        const lHip = landmarks[23], rHip = landmarks[24];
+        const lKnee = landmarks[25], rKnee = landmarks[26];
+        const lAnkle = landmarks[27], rAnkle = landmarks[28];
+        const lSh = landmarks[11], rSh = landmarks[12];
+
+        const hip = { x: ((lHip.x + rHip.x) / 2) * w, y: ((lHip.y + rHip.y) / 2) * h };
+        const sh = { x: ((lSh.x + rSh.x) / 2) * w, y: ((lSh.y + rSh.y) / 2) * h };
+
+        const leftIsDrive = lAnkle.y >= rAnkle.y;
+        const dKnee = leftIsDrive ? lKnee : rKnee;
+        const dAnkle = leftIsDrive ? lAnkle : rAnkle;
+        const sKnee = leftIsDrive ? rKnee : lKnee;
+        const sAnkle = leftIsDrive ? rAnkle : lAnkle;
+
+        if (state.phaseMode === 'auto') {
+          const diff = lAnkle.x - rAnkle.x;
+          const now = performance.now() / 1000;
+          const crossed = (state.lastAnkleDiff < 0 && diff >= 0) || (state.lastAnkleDiff > 0 && diff <= 0);
+          if (crossed && state.detectedPhase >= 2 && state.detectedPhase < 6 && (now - state.lastPhaseTime) > 0.18) {
+            state.detectedPhase += 1;
+            state.lastPhaseTime = now;
+            updatePhasePill();
+          }
+          state.lastAnkleDiff = diff;
+        }
+
+        // Destek / itiş hattı (bilek -> diz -> kalça -> omuz)
+        ctx.save();
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(dAnkle.x * w, dAnkle.y * h);
+        ctx.lineTo(dKnee.x * w, dKnee.y * h);
+        ctx.lineTo(hip.x, hip.y);
+        ctx.lineTo(sh.x, sh.y);
+        ctx.stroke();
+
+        // Savrulan / havadaki bacak (kalça -> diz -> bilek)
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(hip.x, hip.y);
+        ctx.lineTo(sKnee.x * w, sKnee.y * h);
+        ctx.lineTo(sAnkle.x * w, sAnkle.y * h);
+        ctx.stroke();
+        ctx.restore();
+
+        const idx = state.phaseMode === 'auto' ? state.detectedPhase : Number(state.phaseMode);
+        if (poseSummaryText) {
+          poseSummaryText.textContent = `Faz: ${PHASE_LABELS[idx] || 'Kurulum'} • ${leftIsDrive ? 'Sol destek' : 'Sağ destek'} hattı aktif.`;
+        }
+      }
+
+      async function ensurePoseEngine() {
+        if (poseInstance || poseLoading) return poseInstance;
+        poseLoading = true;
+        try {
+          if (!window.Pose) {
+            await new Promise((resolve, reject) => {
+              const s = document.createElement('script');
+              s.src = 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js';
+              s.onload = resolve;
+              s.onerror = reject;
+              document.head.appendChild(s);
+            });
+          }
+          const pose = new window.Pose({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+          });
+          pose.setOptions({
+            modelComplexity: 1,
+            smoothLandmarks: true,
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
+          });
+          pose.onResults((res) => {
+            const modalOpen = fullscreenReplayModal && fullscreenReplayModal.classList.contains('is-open');
+            const targetCanvas = modalOpen ? replayPoseCanvas : livePoseCanvas;
+            drawDualLegOverlay(targetCanvas, res.poseLandmarks);
+          });
+          poseInstance = pose;
+        } catch (_) {
+          poseInstance = null;
+        } finally {
+          poseLoading = false;
+        }
+        return poseInstance;
+      }
+
+      // -----------------------------------------------------------------------
+      // 8. TAM EKRAN TEKRAR MODALI KONTROLLERİ
       // -----------------------------------------------------------------------
       function closeReplayModal() {
         if (fullscreenReplayModal) fullscreenReplayModal.classList.remove('is-open');
@@ -1073,6 +1243,8 @@
 
       function openReplayModal(blobUrl) {
         if (!fullscreenReplayModal || !replayVideo) return;
+        state.prevReplayTime = 0;
+        resetPhaseCounter();
         replayVideo.src = blobUrl;
         replayVideo.currentTime = 0;
         updateModalSpeedUI();
@@ -1087,6 +1259,7 @@
         }
 
         fullscreenReplayModal.classList.add('is-open');
+        syncCanvas(replayVideo, replayPoseCanvas);
         replayVideo.play().then(() => updatePlayPauseIcon(true)).catch(() => updatePlayPauseIcon(false));
       }
 
@@ -1111,11 +1284,30 @@
       }
 
       if (replayVideo) {
+        replayVideo.addEventListener('seeked', () => {
+          if (replayVideo.currentTime < state.prevReplayTime - 0.1 || replayVideo.currentTime < 0.25) {
+            resetPhaseCounter();
+          }
+          state.prevReplayTime = replayVideo.currentTime;
+          syncCanvas(replayVideo, replayPoseCanvas);
+          if (poseInstance && state.poseOverlayEnabled) {
+            poseInstance.send({ image: replayVideo }).catch(() => {});
+          }
+        });
+
         replayVideo.addEventListener('timeupdate', () => {
+          if (replayVideo.currentTime < state.prevReplayTime - 0.2) {
+            resetPhaseCounter();
+          }
+          state.prevReplayTime = replayVideo.currentTime;
           if (!isNaN(replayVideo.duration) && replayVideo.duration > 0) {
             if (modalScrubber) modalScrubber.value = String((replayVideo.currentTime / replayVideo.duration) * 100);
             if (modalCurrentTime) modalCurrentTime.textContent = replayVideo.currentTime.toFixed(1);
             if (modalTotalTime) modalTotalTime.textContent = replayVideo.duration.toFixed(1);
+          }
+          if (poseInstance && state.poseOverlayEnabled && !replayVideo.paused) {
+            syncCanvas(replayVideo, replayPoseCanvas);
+            poseInstance.send({ image: replayVideo }).catch(() => {});
           }
         });
       }
@@ -1136,7 +1328,7 @@
       });
 
       // -----------------------------------------------------------------------
-      // 8. ÇIKIŞ DÖNGÜSÜ (BAŞLAT / DURDUR / KAYIT)
+      // 9. ÇIKIŞ DÖNGÜSÜ (BAŞLAT / DURDUR / KAYIT)
       // -----------------------------------------------------------------------
       function setRunningUI(running) {
         state.isRunning = running;
@@ -1172,6 +1364,7 @@
         unlockSpeech();
         closeReplayModal();
         stopSequence(false);
+        resetPhaseCounter();
 
         if (currentClipUrl) {
           try { URL.revokeObjectURL(currentClipUrl); } catch (e) {}
@@ -1251,6 +1444,8 @@
       }
 
       function startShotAndRecordPhase() {
+        state.detectedPhase = 2;
+        updatePhasePill();
         playExitSound();
         triggerFlash(flashOverlay, 'flash-active', 300);
 
@@ -1296,7 +1491,11 @@
           const left = Math.max(0, (totalMs - elapsed) / 1000);
           if (recordProgressBar) recordProgressBar.style.width = `${pct}%`;
           if (recordTimeLeft) recordTimeLeft.textContent = left.toFixed(1);
-        }, 60);
+          if (poseInstance && state.poseOverlayEnabled && mediaStream && liveVideo && liveVideo.readyState >= 2) {
+            syncCanvas(liveVideo, livePoseCanvas);
+            poseInstance.send({ image: liveVideo }).catch(() => {});
+          }
+        }, 80);
 
         recordStopTimeout = setTimeout(() => {
           clearInterval(recordProgressInterval);
@@ -1317,7 +1516,7 @@
       }
 
       // -----------------------------------------------------------------------
-      // 9. BUTON & SLIDER BAĞLANTILARI
+      // 10. BUTON & SLIDER BAĞLANTILARI
       // -----------------------------------------------------------------------
       if (startBtn) startBtn.addEventListener('click', startSequence);
       if (stopBtn) stopBtn.addEventListener('click', () => stopSequence(true));
@@ -1435,9 +1634,41 @@
         });
       });
 
+      if (togglePoseOverlayBtn) {
+        togglePoseOverlayBtn.addEventListener('click', () => {
+          state.poseOverlayEnabled = !state.poseOverlayEnabled;
+          togglePoseOverlayBtn.textContent = state.poseOverlayEnabled ? 'Açık' : 'Kapalı';
+          if (state.poseOverlayEnabled) {
+            ensurePoseEngine();
+          } else {
+            [livePoseCanvas, replayPoseCanvas].forEach((c) => {
+              if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+            });
+          }
+        });
+      }
+
+      document.querySelectorAll('.phase-opt').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.phaseMode = btn.dataset.phase;
+          document.querySelectorAll('.phase-opt').forEach((b) => {
+            const active = b.dataset.phase === state.phaseMode;
+            b.className = active
+              ? 'phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-200'
+              : 'phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300';
+          });
+          if (state.phaseMode === 'auto') resetPhaseCounter();
+          else {
+            state.detectedPhase = Number(state.phaseMode) || 0;
+            updatePhasePill();
+          }
+        });
+      });
+
       // Başlangıç durumu
       updateAudioStatus();
       updateCameraStatus(false, 'Sadece Ses Modu');
+      updatePhasePill();
     });
   </script>
 </body>
