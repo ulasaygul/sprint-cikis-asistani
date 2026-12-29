@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.17 • 29.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.18 • 30.12</p>
         </div>
       </div>
 
@@ -1076,18 +1076,62 @@
       }
 
       async function requestMaxFpsStream() {
-        const baseConstraints = { facingMode: state.facingMode, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 120, max: 120 } };
-        let stream = await navigator.mediaDevices.getUserMedia({ video: baseConstraints, audio: false });
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+        let selectedDeviceId = null;
+        if (state.facingMode === 'environment' && navigator.mediaDevices.enumerateDevices) {
+          try {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const backCams = devices.filter(
+              (d) => d.kind === 'videoinput' && /back|rear|arka/i.test(d.label || '')
+            );
+            const mainBack = backCams.find(
+              (d) => !/ultra|wide angle|macro|tele|dual|triple/i.test(d.label || '')
+            ) || backCams[0];
+            if (mainBack && mainBack.deviceId) {
+              selectedDeviceId = mainBack.deviceId;
+            }
+          } catch (_) {}
+        }
+
+        const videoConstraints = {
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          frameRate: isIOS ? { ideal: 60, max: 60 } : { ideal: 120, max: 120 }
+        };
+
+        if (selectedDeviceId) {
+          videoConstraints.deviceId = { exact: selectedDeviceId };
+        } else {
+          videoConstraints.facingMode = { ideal: state.facingMode };
+        }
+
+        let stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
         const track = stream.getVideoTracks && stream.getVideoTracks()[0];
+
         if (track && typeof track.getCapabilities === 'function') {
           const caps = track.getCapabilities();
-          const maxCap = Math.round((caps && caps.frameRate && caps.frameRate.max) || 0);
-          if (maxCap >= 60) {
+          const advanced = {};
+
+          if (!isIOS) {
+            const maxCap = Math.round((caps && caps.frameRate && caps.frameRate.max) || 0);
+            if (maxCap >= 60) {
+              advanced.frameRate = { ideal: maxCap, max: maxCap };
+            }
+          }
+
+          if (caps && Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+            advanced.focusMode = 'continuous';
+          }
+
+          if (Object.keys(advanced).length > 0) {
             try {
-              await track.applyConstraints({ frameRate: { ideal: maxCap, max: maxCap } });
+              await track.applyConstraints(advanced);
             } catch (_) {}
           }
         }
+
         const settings = track && typeof track.getSettings === 'function' ? track.getSettings() : {};
         state.actualFps = settings.frameRate ? Math.round(settings.frameRate) : null;
         return stream;
