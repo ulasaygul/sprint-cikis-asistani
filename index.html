@@ -4,18 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Sprint Çıkış Asistanı</title>
-  <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
   <style>
-    :root {
-      color-scheme: dark;
-    }
-
+    :root { color-scheme: dark; }
     html, body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: #0b0f17;
@@ -26,34 +21,18 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* Çıkış anı parlak yeşil flaş */
-    @keyframes startFlash {
-      0% { opacity: 0.92; }
-      100% { opacity: 0; }
-    }
-    .flash-active {
-      animation: startFlash 0.30s ease-out forwards;
-    }
+    @keyframes startFlash { 0% { opacity: 0.92; } 100% { opacity: 0; } }
+    .flash-active { animation: startFlash 0.30s ease-out forwards; }
 
-    /* HAZIR / SET anı amber flaş */
-    @keyframes setFlash {
-      0% { opacity: 0.55; }
-      100% { opacity: 0; }
-    }
-    .set-flash-active {
-      animation: setFlash 0.35s ease-out forwards;
-    }
+    @keyframes setFlash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
+    .set-flash-active { animation: setFlash 0.35s ease-out forwards; }
 
-    /* Rastgele bekleme halkası */
     @keyframes holdPulse {
       0%, 100% { transform: scale(1); opacity: 0.7; }
       50% { transform: scale(1.1); opacity: 1; }
     }
-    .hold-pulse {
-      animation: holdPulse 1.3s ease-in-out infinite;
-    }
+    .hold-pulse { animation: holdPulse 1.3s ease-in-out infinite; }
 
-    /* Özel dokunmatik kaydırıcı (slider) */
     input[type="range"] {
       -webkit-appearance: none;
       appearance: none;
@@ -84,7 +63,6 @@
       box-shadow: 0 0 8px rgba(255, 255, 255, 0.55);
     }
 
-    /* Tam Ekran Tekrar Modalı - Varsayılan olarak KESİNLİKLE gizli ve tıklama geçirgen */
     #fullscreenReplayModal {
       display: none !important;
       pointer-events: none;
@@ -105,11 +83,7 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
-
-  <!-- Ana Mobil-Öncelikli Konteyner -->
   <div class="w-full max-w-md mx-auto flex flex-col min-h-screen p-3 pb-8 gap-3">
-
-    <!-- Üst Başlık ve Kamera Değiştirici -->
     <header class="flex items-center justify-between px-1">
       <div class="flex items-center gap-2.5">
         <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
@@ -119,96 +93,61 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.6 • 29.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.7 • 29.12</p>
         </div>
       </div>
 
-      <button
-        id="flipCameraBtn"
-        type="button"
-        title="Ön / Arka Kamera Değiştir"
-        class="px-3 py-2 rounded-xl bg-[#151c28] border border-slate-700/80 hover:bg-slate-800 active:scale-95 transition flex items-center gap-1.5 text-xs font-bold text-slate-200"
-      >
-        <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-        </svg>
+      <button id="flipCameraBtn" type="button" class="px-3 py-2 rounded-xl bg-[#151c28] border border-slate-700/80 hover:bg-slate-800 active:scale-95 transition flex items-center gap-1.5 text-xs font-bold text-slate-200">
         <span id="cameraFacingLabel">Arka</span>
       </button>
     </header>
 
-    <!-- Durum Rozetleri (Ses + Kamera) -->
     <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#151c28] border border-slate-800 text-[11px]">
       <div class="flex items-center gap-1.5 text-slate-300">
         <span id="audioDot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
-        <span id="audioStateText">Ses: Beklemede</span>
+        <span id="audioStateText">Ses: Hazır</span>
       </div>
       <div class="flex items-center gap-1.5 text-slate-300">
         <span id="cameraDot" class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span>
-        <span id="cameraStateText">Kamera: Kapalı</span>
+        <span id="cameraStateText">Sadece Ses Modu</span>
       </div>
     </div>
 
-    <!-- Bilgi / Hata / Tur Özeti Toast Kutusu (alert() kullanılmaz) -->
     <div id="toastBox" class="hidden rounded-2xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-xs font-semibold text-slate-100 flex items-start justify-between gap-2 shadow-lg">
       <span id="toastText">Bilgi</span>
       <button id="dismissToastBtn" type="button" class="text-slate-300 hover:text-white font-bold text-base leading-none px-1">&times;</button>
     </div>
 
-    <!-- Gizli Galeri Video Seçici -->
     <input id="galleryVideoInput" type="file" accept="video/*" class="hidden" />
 
-    <!-- 1. CANLI KAMERA BÖLÜMÜ (9:16 DİKEY ÇERÇEVE) -->
     <section class="relative w-full aspect-[9/16] max-h-[68vh] mx-auto rounded-3xl overflow-hidden bg-[#151c28] border border-slate-800 shadow-2xl">
-      <video
-        id="liveVideo"
-        autoplay
-        playsinline
-        muted
-        class="w-full h-full object-cover"
-      ></video>
+      <video id="liveVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
       <canvas id="livePoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-10"></canvas>
 
-      <!-- Yeşil Çıkış Flaşı & Amber Hazır Flaşı (pointer-events-none ile tıklamayı asla engellemez) -->
       <div id="flashOverlay" class="pointer-events-none hidden absolute inset-0 bg-emerald-300 z-30"></div>
       <div id="setFlashOverlay" class="pointer-events-none hidden absolute inset-0 bg-amber-400 z-20"></div>
 
-      <!-- Kamera Kapalı / Sadece Ses Modu Kartı -->
       <div id="cameraPlaceholder" class="absolute inset-0 bg-[#151c28]/95 flex flex-col items-center justify-center p-4 text-center z-10">
         <span id="modeBadge" class="mb-2.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-extrabold uppercase tracking-wider">
           Sadece Ses Modu
         </span>
         <p id="placeholderTitle" class="text-sm font-bold text-white mb-1">Kamera Hazır Değil</p>
         <p id="placeholderDesc" class="text-[11px] text-slate-400 mb-3.5 max-w-[260px]">
-          Kamerayı başlatarak çıkışını ağır çekimde izleyebilir, galeriden video yükleyebilir veya Sadece Ses Modu ile çalışabilirsin.
+          Kamerayı başlatarak çıkışını izleyebilir, galeriden video yükleyebilir veya Sadece Ses Modu ile çalışabilirsin.
         </p>
         <div class="flex flex-wrap items-center justify-center gap-2">
-          <button
-            id="startCameraBtn"
-            type="button"
-            class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black tracking-wide active:scale-95 transition shadow-lg"
-          >
+          <button id="startCameraBtn" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black tracking-wide active:scale-95 transition shadow-lg">
             Kamerayı Başlat
           </button>
-          <button
-            id="uploadGalleryBtn"
-            type="button"
-            class="px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 text-xs font-black tracking-wide active:scale-95 transition"
-          >
+          <button id="uploadGalleryBtn" type="button" class="px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 text-xs font-black tracking-wide active:scale-95 transition">
             Galeriden Yükle
           </button>
         </div>
       </div>
 
-      <!-- Canlı Geri Sayım ve HAZIR / SET Rozeti -->
       <div id="countdownOverlay" class="hidden pointer-events-none absolute inset-0 bg-black/60 backdrop-blur-[1px] flex flex-col items-center justify-center z-20 px-4 text-center">
-        <span id="countdownStatusBadge" class="px-5 py-1.5 rounded-full bg-slate-900/90 border border-slate-600 text-slate-100 text-sm font-black uppercase tracking-widest mb-2">
-          Hazırlık: 7
-        </span>
-
-        <div id="countdownNumber" class="text-7xl sm:text-8xl font-black text-white tabular-nums drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)]">
-          7
-        </div>
-
+        <span id="countdownStatusBadge" class="px-5 py-1.5 rounded-full bg-slate-900/90 border border-slate-600 text-slate-100 text-sm font-black uppercase tracking-widest mb-2">Hazırlık: 7</span>
+        <div id="countdownNumber" class="text-7xl font-black text-white tabular-nums">7</div>
         <div id="holdIndicator" class="hidden flex flex-col items-center gap-2.5 mt-2">
           <div class="w-16 h-16 rounded-full border-4 border-amber-400 bg-amber-500/20 flex items-center justify-center hold-pulse">
             <div class="w-4 h-4 rounded-full bg-amber-300"></div>
@@ -217,7 +156,6 @@
         </div>
       </div>
 
-      <!-- Kayıt / Çıkış Üst Rozeti -->
       <div id="recordingOverlay" class="hidden pointer-events-none absolute top-3 left-3 right-3 flex items-center justify-between z-20">
         <div id="recBadge" class="flex items-center gap-2 px-3 py-1 rounded-full bg-red-600/95 text-white text-xs font-black tracking-wide shadow-lg">
           <span class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span>
@@ -228,50 +166,22 @@
         </div>
       </div>
 
-      <!-- Kayıt İlerleme Çubuğu -->
       <div id="recordProgressWrap" class="hidden pointer-events-none absolute bottom-0 left-0 right-0 h-1.5 bg-slate-800/90 z-20">
         <div id="recordProgressBar" class="h-full bg-red-500 transition-[width] duration-75 ease-linear" style="width: 0%;"></div>
       </div>
     </section>
 
-    <!-- 2. BAŞLAT / DURDUR, GALERİ VE SÜRE KONTROLLERİ -->
     <section class="flex flex-col gap-2.5">
-      <div class="grid grid-cols-1 gap-2">
-        <button
-          id="startBtn"
-          type="button"
-          class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-400 hover:from-emerald-400 hover:to-cyan-300 text-slate-950 font-black text-lg tracking-wider uppercase shadow-[0_0_24px_rgba(16,185,129,0.3)] active:scale-[0.98] transition flex items-center justify-center gap-2"
-        >
-          <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M8 5v14l11-7z" />
-          </svg>
-          BAŞLAT
-        </button>
+      <button id="startBtn" type="button" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-400 text-slate-950 font-black text-lg tracking-wider uppercase shadow-lg active:scale-[0.98] transition">
+        ▶ BAŞLAT
+      </button>
+      <button id="stopBtn" type="button" class="hidden w-full py-4 rounded-2xl bg-red-600 text-white font-black text-lg tracking-wider uppercase shadow-lg active:scale-[0.98] transition">
+        ■ DURDUR
+      </button>
+      <button id="uploadGalleryToolbarBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#151c28] border border-cyan-500/40 text-cyan-200 font-bold text-xs tracking-wide active:scale-[0.99] transition">
+        Galeriden Video Yükle (Analiz Et)
+      </button>
 
-        <button
-          id="stopBtn"
-          type="button"
-          class="hidden w-full py-4 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-black text-lg tracking-wider uppercase shadow-lg active:scale-[0.98] transition flex items-center justify-center gap-2"
-        >
-          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-            <rect x="6" y="6" width="12" height="12" rx="2" />
-          </svg>
-          DURDUR
-        </button>
-
-        <button
-          id="uploadGalleryToolbarBtn"
-          type="button"
-          class="w-full py-2.5 rounded-xl bg-[#151c28] hover:bg-slate-800 border border-cyan-500/40 text-cyan-200 font-bold text-xs tracking-wide active:scale-[0.99] transition flex items-center justify-center gap-2"
-        >
-          <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-          </svg>
-          Galeriden Video Yükle (Analiz Et)
-        </button>
-      </div>
-
-      <!-- Hazırlık & Kayıt Süresi Kartı -->
       <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 grid grid-cols-2 gap-3">
         <div>
           <div class="flex items-center justify-between mb-1.5">
@@ -289,23 +199,14 @@
         </div>
       </div>
 
-      <!-- Rastgele Bekleme Penceresi -->
       <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2.5">
         <div class="flex items-center justify-between gap-2">
           <div>
             <span class="text-xs font-bold text-white block">Rastgele Bekleme Penceresi</span>
             <span class="text-[11px] text-slate-400">HAZIR komutu sonrası sessiz bekleme</span>
           </div>
-          <button
-            id="randomToggleBtn"
-            type="button"
-            aria-pressed="true"
-            class="px-3.5 py-1.5 rounded-full text-xs font-extrabold border border-emerald-500 bg-emerald-500/20 text-emerald-300 transition shrink-0"
-          >
-            AÇIK
-          </button>
+          <button id="randomToggleBtn" type="button" aria-pressed="true" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold border border-emerald-500 bg-emerald-500/20 text-emerald-300">AÇIK</button>
         </div>
-
         <div id="randomWindowControls" class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-800">
           <div>
             <div class="flex items-center justify-between mb-1">
@@ -324,67 +225,409 @@
         </div>
       </div>
 
-      <!-- 3. SES VE KOMUT KONTROLLERİ -->
-      <!-- Hazır Komutu -->
       <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-200">Hazır Komutu</span>
-          <button
-            id="testSetSoundBtn"
-            type="button"
-            class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-300 hover:bg-amber-500/25 active:scale-95 transition flex items-center gap-1"
-          >
-            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M8 5v14l11-7z" />
-            </svg>
-            Hazır Sesi Test
-          </button>
+          <button id="testSetSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-300">Hazır Sesi Test</button>
         </div>
-
         <div class="grid grid-cols-4 gap-1.5">
-          <button type="button" data-setmode="hazir" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-amber-500 bg-amber-500/20 text-amber-300 transition">HAZIR</button>
-          <button type="button" data-setmode="set" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300 transition">SET</button>
-          <button type="button" data-setmode="beep" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300 transition">Bip</button>
-          <button type="button" data-setmode="off" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300 transition">Kapalı</button>
+          <button type="button" data-setmode="hazir" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-amber-500 bg-amber-500/20 text-amber-300">HAZIR</button>
+          <button type="button" data-setmode="set" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">SET</button>
+          <button type="button" data-setmode="beep" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Bip</button>
+          <button type="button" data-setmode="off" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Kapalı</button>
         </div>
-
-        <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">
-          Ses motoru kontrol ediliyor...
-        </p>
+        <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses motoru hazır</p>
       </div>
 
-      <!-- Çıkış Sesi -->
       <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-200">Çıkış Sesi</span>
-          <button
-            id="testSoundBtn"
-            type="button"
-            class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25 active:scale-95 transition flex items-center gap-1"
-          >
-            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M8 5v14l11-7z" />
-            </svg>
-            Sesi Test Et
-          </button>
+          <button id="testSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-[11px] font-bold text-emerald-300">Sesi Test Et</button>
         </div>
-
         <div class="grid grid-cols-3 gap-1.5">
-          <button type="button" data-sound="gunshot" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300 transition">Silah</button>
-          <button type="button" data-sound="whistle" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300 transition">Düdük</button>
-          <button type="button" data-sound="beep" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300 transition">Bip</button>
+          <button type="button" data-sound="gunshot" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300">Silah</button>
+          <button type="button" data-sound="whistle" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Düdük</button>
+          <button type="button" data-sound="beep" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Bip</button>
         </div>
       </div>
 
-      <!-- Varsayılan Ağır Çekim Hızı -->
       <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
         <span class="text-xs font-bold text-slate-200">Ağır Çekim Tekrar Hızı</span>
         <div class="grid grid-cols-3 gap-1.5">
-          <button type="button" data-speed="0.25" class="speed-opt py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300 transition">0.25x</button>
-          <button type="button" data-speed="0.5" class="speed-opt py-2 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300 transition">0.5x</button>
-          <button type="button" data-speed="1" class="speed-opt py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300 transition">1x</button>
+          <button type="button" data-speed="0.25" class="speed-opt py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">0.25x</button>
+          <button type="button" data-speed="0.5" class="speed-opt py-2 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300">0.5x</button>
+          <button type="button" data-speed="1" class="speed-opt py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">1x</button>
         </div>
       </div>
 
-      <!-- 7 Aşamalı Faz & Çift Bacak Analizi -->
-      <div class="bg-[#151c28] border border-slate-800 rounded-2xl p
+      <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-200">7 Faz &amp; Çift Bacak Analizi</span>
+          <button id="togglePoseOverlayBtn" type="button" class="px-3 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-[11px] font-bold text-cyan-300">Açık</button>
+        </div>
+        <div class="grid grid-cols-4 gap-1">
+          <button type="button" data-phase="auto" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-200">Oto</button>
+          <button type="button" data-phase="0" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Kurulum</button>
+          <button type="button" data-phase="1" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Hazır</button>
+          <button type="button" data-phase="2" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Takoz</button>
+          <button type="button" data-phase="3" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Adım 1</button>
+          <button type="button" data-phase="4" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Adım 2</button>
+          <button type="button" data-phase="5" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Adım 3</button>
+          <button type="button" data-phase="6" class="phase-opt py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Adım 4+</button>
+        </div>
+        <p id="poseSummaryText" class="text-[11px] text-slate-400">Destek/itiş hattı ve savrulan bacak açısı hazır.</p>
+      </div>
+    </section>
+  </div>
+
+  <div id="fullscreenReplayModal" role="dialog" aria-modal="true" aria-label="Ağır Çekim Tekrar">
+    <video id="replayVideo" playsinline loop muted class="w-full h-full object-contain bg-black"></video>
+    <canvas id="replayPoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-[5]"></canvas>
+
+    <div class="pointer-events-none absolute top-0 left-0 right-0 flex items-start justify-between gap-2 p-3 z-10">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span id="replaySpeedPill" class="px-3 py-1 rounded-full bg-black/65 border border-white/15 text-emerald-300 text-xs font-extrabold tabular-nums">0.5x</span>
+        <span id="replayHoldPill" class="hidden px-3 py-1 rounded-full bg-black/65 border border-amber-400/40 text-amber-300 text-xs font-extrabold tabular-nums">Bekleme: 2.43 sn</span>
+        <span id="replayPhasePill" class="px-3 py-1 rounded-full bg-black/65 border border-cyan-400/40 text-cyan-300 text-xs font-extrabold">Faz: Kurulum</span>
+      </div>
+      <div class="pointer-events-auto flex items-center gap-1.5">
+        <button id="modalRepeatBtn" type="button" class="px-3 py-1.5 rounded-full bg-emerald-500 text-slate-950 text-xs font-black">↺ Tekrar</button>
+        <button id="modalCloseBtn" type="button" class="w-8 h-8 rounded-full bg-black/65 border border-white/25 text-white text-sm font-bold">✕</button>
+      </div>
+    </div>
+
+    <div class="pointer-events-none absolute bottom-0 left-0 right-0 p-3 z-10">
+      <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/65 border border-white/15 rounded-2xl px-3 py-2 flex items-center gap-2.5">
+        <button id="modalPlayPauseBtn" type="button" class="w-8 h-8 rounded-xl bg-white/10 text-white text-xs font-bold">❚❚</button>
+        <div class="flex-1 flex items-center gap-2">
+          <span id="modalCurrentTime" class="text-[10px] font-bold text-slate-200 tabular-nums w-8 text-right">0.0</span>
+          <input id="modalScrubber" type="range" min="0" max="100" value="0" step="0.1" class="w-full scrubber-slider" />
+          <span id="modalTotalTime" class="text-[10px] font-bold text-slate-400 tabular-nums w-8">3.0</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <button type="button" data-modal-speed="0.25" class="modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-white/15 bg-white/5 text-slate-300">0.25x</button>
+          <button type="button" data-modal-speed="0.5" class="modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-emerald-400 bg-emerald-500/25 text-emerald-300">0.5x</button>
+          <button type="button" data-modal-speed="1" class="modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-white/15 bg-white/5 text-slate-300">1x</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const PHASE_LABELS = ['Kurulum', 'Hazır', 'Takoz Çıkış', 'Adım 1', 'Adım 2', 'Adım 3', 'Adım 4+'];
+      const state = {
+        prepSeconds: 7, recordSeconds: 3, playbackSpeed: 0.5,
+        soundType: 'gunshot', setCommandMode: 'hazir',
+        randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
+        facingMode: 'environment', isRunning: false, lastHoldDurationSec: null,
+        poseOverlayEnabled: true, phaseMode: 'auto', detectedPhase: 0,
+        lastAnkleDiff: 0, lastPhaseTime: 0, prevReplayTime: 0
+      };
+
+      const byId = (id) => document.getElementById(id);
+      let audioCtx = null, mediaStream = null, mediaRecorder = null, recordedChunks = [], currentClipUrl = null;
+      let prepTimer = null, holdTimer = null, recTimer = null, recStopTimer = null;
+
+      function showToast(msg, variant = 'info') {
+        const box = byId('toastBox'), txt = byId('toastText');
+        if (!box || !txt) return;
+        txt.textContent = msg;
+        box.className = variant === 'warning'
+          ? 'rounded-2xl bg-amber-950/90 border border-amber-500/60 px-3.5 py-2.5 text-xs font-semibold text-amber-100 flex items-start justify-between gap-2'
+          : 'rounded-2xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-xs font-semibold text-slate-100 flex items-start justify-between gap-2';
+        box.classList.remove('hidden');
+      }
+
+      function ensureAudio() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+          byId('audioDot').className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
+          byId('audioStateText').textContent = 'Ses: Aktif';
+        } catch (e) { showToast('Ses hatası: ' + e.message, 'warning'); }
+      }
+
+      function playTone(freq, dur, type = 'sine') {
+        ensureAudio();
+        if (!audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.01, now);
+          gain.gain.linearRampToValueAtTime(0.85, now + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + dur + 0.02);
+        } catch (_) {}
+      }
+
+      function playCommandVoice() {
+        if (state.setCommandMode === 'off') return;
+        if (state.setCommandMode === 'beep') { playTone(620, 0.16, 'sine'); return; }
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(state.setCommandMode === 'set' ? 'Set!' : 'Hazır');
+            u.lang = state.setCommandMode === 'set' ? 'en-US' : 'tr-TR';
+            u.onerror = () => playTone(620, 0.16, 'sine');
+            window.speechSynthesis.speak(u);
+            return;
+          }
+        } catch (_) {}
+        playTone(620, 0.16, 'sine');
+      }
+
+      function playExitSound() {
+        if (state.soundType === 'whistle') playTone(2850, 0.35, 'sine');
+        else if (state.soundType === 'beep') playTone(1850, 0.22, 'square');
+        else { playTone(140, 0.16, 'triangle'); setTimeout(() => playTone(1400, 0.08, 'sawtooth'), 10); }
+      }
+
+      function triggerFlash(id, cls, ms) {
+        const el = byId(id);
+        if (!el) return;
+        el.classList.remove('hidden', cls);
+        void el.offsetWidth;
+        el.classList.add(cls);
+        setTimeout(() => { el.classList.add('hidden'); el.classList.remove(cls); }, ms);
+      }
+
+      function updatePhaseUI() {
+        const idx = state.phaseMode === 'auto' ? state.detectedPhase : Number(state.phaseMode);
+        const label = PHASE_LABELS[idx] || PHASE_LABELS[0];
+        if (byId('replayPhasePill')) byId('replayPhasePill').textContent = 'Faz: ' + label;
+        if (byId('poseSummaryText')) byId('poseSummaryText').textContent = 'Aktif faz: ' + label;
+      }
+
+      function openModal(url) {
+        const modal = byId('fullscreenReplayModal'), vid = byId('replayVideo');
+        if (!modal || !vid) return;
+        state.detectedPhase = 0; state.prevReplayTime = 0; updatePhaseUI();
+        vid.src = url; vid.playbackRate = state.playbackSpeed; vid.currentTime = 0;
+        const holdPill = byId('replayHoldPill');
+        if (holdPill) {
+          if (state.lastHoldDurationSec !== null) {
+            holdPill.textContent = 'Bekleme: ' + state.lastHoldDurationSec.toFixed(2) + ' sn';
+            holdPill.classList.remove('hidden');
+          } else holdPill.classList.add('hidden');
+        }
+        if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x';
+        modal.classList.add('is-open');
+        vid.play().catch(() => {});
+      }
+
+      function closeModal() {
+        const modal = byId('fullscreenReplayModal'), vid = byId('replayVideo');
+        if (modal) modal.classList.remove('is-open');
+        if (vid) vid.pause();
+      }
+
+      function stopSeq(msg) {
+        clearInterval(prepTimer); clearTimeout(holdTimer); clearInterval(recTimer); clearTimeout(recStopTimer);
+        prepTimer = holdTimer = recTimer = recStopTimer = null;
+        if (mediaRecorder && mediaRecorder.state === 'recording') { try { mediaRecorder.stop(); } catch (_) {} }
+        byId('countdownOverlay').classList.add('hidden');
+        byId('recordingOverlay').classList.add('hidden');
+        byId('recordProgressWrap').classList.add('hidden');
+        byId('startBtn').classList.remove('hidden');
+        byId('stopBtn').classList.add('hidden');
+        if (msg) showToast(msg);
+      }
+
+      function startShot() {
+        state.detectedPhase = 2; updatePhaseUI();
+        playExitSound();
+        triggerFlash('flashOverlay', 'flash-active', 300);
+
+        let rec = false;
+        if (mediaStream && window.MediaRecorder) {
+          recordedChunks = [];
+          try {
+            mediaRecorder = new MediaRecorder(mediaStream);
+            mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
+            mediaRecorder.onstop = () => {
+              if (recordedChunks.length > 0) {
+                if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
+                currentClipUrl = URL.createObjectURL(new Blob(recordedChunks, { type: 'video/webm' }));
+                openModal(currentClipUrl);
+              }
+            };
+            mediaRecorder.start(100); rec = true;
+          } catch (_) {}
+        }
+
+        const total = state.recordSeconds * 1000, start = performance.now();
+        byId('recBadgeText').textContent = rec ? 'KAYIT' : 'ÇIKIŞ';
+        byId('recordingOverlay').classList.remove('hidden');
+        byId('recordProgressWrap').classList.remove('hidden');
+
+        recTimer = setInterval(() => {
+          const el = performance.now() - start;
+          byId('recordProgressBar').style.width = Math.min(100, (el / total) * 100) + '%';
+          byId('recordTimeLeft').textContent = Math.max(0, (total - el) / 1000).toFixed(1);
+        }, 60);
+
+        recStopTimer = setTimeout(() => {
+          clearInterval(recTimer);
+          byId('recordingOverlay').classList.add('hidden');
+          byId('recordProgressWrap').classList.add('hidden');
+          if (rec && mediaRecorder && mediaRecorder.state === 'recording') { try { mediaRecorder.stop(); } catch (_) {} }
+          byId('startBtn').classList.remove('hidden');
+          byId('stopBtn').classList.add('hidden');
+          if (!rec) showToast(state.lastHoldDurationSec !== null ? 'Bekleme: ' + state.lastHoldDurationSec.toFixed(2) + ' sn' : 'Çıkış tamamlandı.');
+        }, total);
+      }
+
+      function startSeq() {
+        ensureAudio(); closeModal(); stopSeq();
+        state.lastHoldDurationSec = null;
+        byId('startBtn').classList.add('hidden');
+        byId('stopBtn').classList.remove('hidden');
+        let rem = state.prepSeconds;
+        byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem;
+        byId('countdownNumber').textContent = String(rem);
+        byId('countdownNumber').classList.remove('hidden');
+        byId('holdIndicator').classList.add('hidden');
+        byId('countdownOverlay').classList.remove('hidden');
+
+        prepTimer = setInterval(() => {
+          rem -= 1;
+          if (rem > 0) {
+            byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem;
+            byId('countdownNumber').textContent = String(rem);
+          } else {
+            clearInterval(prepTimer);
+            byId('countdownNumber').classList.add('hidden');
+            byId('holdIndicator').classList.remove('hidden');
+            byId('countdownStatusBadge').textContent = state.setCommandMode === 'set' ? 'SET' : 'HAZIR';
+            playCommandVoice(); triggerFlash('setFlashOverlay', 'set-flash-active', 350);
+            const delayMs = state.randomEnabled
+              ? Math.floor((state.minRandomDelay + Math.random() * Math.max(0, state.maxRandomDelay - state.minRandomDelay)) * 1000)
+              : 500;
+            state.lastHoldDurationSec = delayMs / 1000;
+            holdTimer = setTimeout(() => { byId('countdownOverlay').classList.add('hidden'); startShot(); }, delayMs);
+          }
+        }, 1000);
+      }
+
+      async function startCamera() {
+        ensureAudio();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('Kamera API kapalı. Sadece Ses Modu aktif.', 'warning'); return;
+        }
+        try {
+          if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
+          mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: state.facingMode }, audio: false });
+          const v = byId('liveVideo'); v.srcObject = mediaStream; await v.play().catch(() => {});
+          byId('cameraPlaceholder').classList.add('hidden');
+          byId('cameraDot').className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
+          byId('cameraStateText').textContent = 'Kamera: ' + (state.facingMode === 'environment' ? 'Arka' : 'Ön');
+        } catch (e) { showToast('Kamera açılamadı (' + (e.name || 'hata') + '). Sadece Ses Modu aktif.', 'warning'); }
+      }
+
+      byId('dismissToastBtn').onclick = () => byId('toastBox').classList.add('hidden');
+      byId('startCameraBtn').onclick = startCamera;
+      byId('flipCameraBtn').onclick = () => {
+        state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+        byId('cameraFacingLabel').textContent = state.facingMode === 'environment' ? 'Arka' : 'Ön';
+        if (mediaStream) startCamera();
+      };
+
+      const pickGallery = () => { ensureAudio(); byId('galleryVideoInput').value = ''; byId('galleryVideoInput').click(); };
+      byId('uploadGalleryBtn').onclick = pickGallery;
+      byId('uploadGalleryToolbarBtn').onclick = pickGallery;
+      byId('galleryVideoInput').onchange = () => {
+        const f = byId('galleryVideoInput').files && byId('galleryVideoInput').files[0];
+        if (!f) return;
+        if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
+        state.lastHoldDurationSec = null;
+        currentClipUrl = URL.createObjectURL(f);
+        openModal(currentClipUrl);
+      };
+
+      byId('startBtn').onclick = startSeq;
+      byId('stopBtn').onclick = () => stopSeq('Döngü durduruldu.');
+      byId('testSetSoundBtn').onclick = playCommandVoice;
+      byId('testSoundBtn').onclick = playExitSound;
+      byId('modalCloseBtn').onclick = closeModal;
+      byId('modalRepeatBtn').onclick = () => { closeModal(); startSeq(); };
+      byId('modalPlayPauseBtn').onclick = () => { const v = byId('replayVideo'); if (v.paused) v.play().catch(() => {}); else v.pause(); };
+
+      byId('prepInput').oninput = (e) => { state.prepSeconds = Number(e.target.value); byId('prepVal').textContent = state.prepSeconds + ' sn'; };
+      byId('recordInput').oninput = (e) => { state.recordSeconds = Number(e.target.value); byId('recordVal').textContent = state.recordSeconds + ' sn'; };
+      byId('minDelayInput').oninput = (e) => { state.minRandomDelay = Number(e.target.value); byId('minDelayVal').textContent = state.minRandomDelay.toFixed(1) + ' sn'; };
+      byId('maxDelayInput').oninput = (e) => { state.maxRandomDelay = Number(e.target.value); byId('maxDelayVal').textContent = state.maxRandomDelay.toFixed(1) + ' sn'; };
+
+      byId('randomToggleBtn').onclick = () => {
+        state.randomEnabled = !state.randomEnabled;
+        byId('randomToggleBtn').textContent = state.randomEnabled ? 'AÇIK' : 'KAPALI';
+        byId('randomWindowControls').classList.toggle('opacity-40', !state.randomEnabled);
+      };
+
+      document.querySelectorAll('.setmode-opt').forEach((b) => b.onclick = () => {
+        state.setCommandMode = b.dataset.setmode;
+        document.querySelectorAll('.setmode-opt').forEach((x) => x.className = x === b
+          ? 'setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-amber-500 bg-amber-500/20 text-amber-300'
+          : 'setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
+        playCommandVoice();
+      });
+
+      document.querySelectorAll('.sound-opt').forEach((b) => b.onclick = () => {
+        state.soundType = b.dataset.sound;
+        document.querySelectorAll('.sound-opt').forEach((x) => x.className = x === b
+          ? 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300'
+          : 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
+        playExitSound();
+      });
+
+      document.querySelectorAll('.speed-opt, .modal-speed-opt').forEach((b) => b.onclick = () => {
+        state.playbackSpeed = Number(b.dataset.speed || b.dataset.modalSpeed);
+        if (byId('replayVideo')) byId('replayVideo').playbackRate = state.playbackSpeed;
+        if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x';
+        document.querySelectorAll('.speed-opt').forEach((x) => x.className = Number(x.dataset.speed) === state.playbackSpeed
+          ? 'speed-opt py-2 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300'
+          : 'speed-opt py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
+      });
+
+      document.querySelectorAll('.phase-opt').forEach((b) => b.onclick = () => {
+        state.phaseMode = b.dataset.phase;
+        if (state.phaseMode !== 'auto') state.detectedPhase = Number(state.phaseMode) || 0;
+        else state.detectedPhase = 0;
+        updatePhaseUI();
+      });
+
+      byId('togglePoseOverlayBtn').onclick = () => {
+        state.poseOverlayEnabled = !state.poseOverlayEnabled;
+        byId('togglePoseOverlayBtn').textContent = state.poseOverlayEnabled ? 'Açık' : 'Kapalı';
+      };
+
+      const rv = byId('replayVideo');
+      if (rv) {
+        rv.addEventListener('seeked', () => {
+          if (rv.currentTime < state.prevReplayTime - 0.1 || rv.currentTime < 0.25) {
+            state.detectedPhase = 0; updatePhaseUI();
+          }
+          state.prevReplayTime = rv.currentTime;
+        });
+        rv.addEventListener('timeupdate', () => {
+          if (rv.duration > 0) {
+            byId('modalScrubber').value = String((rv.currentTime / rv.duration) * 100);
+            byId('modalCurrentTime').textContent = rv.currentTime.toFixed(1);
+            byId('modalTotalTime').textContent = rv.duration.toFixed(1);
+          }
+        });
+        byId('modalScrubber').oninput = (e) => { if (rv.duration > 0) rv.currentTime = (Number(e.target.value) / 100) * rv.duration; };
+      }
+
+      updatePhaseUI();
+    })();
+  </script>
+</body>
+</html>
