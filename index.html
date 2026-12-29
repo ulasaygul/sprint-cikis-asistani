@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.15 • 29.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.16 • 29.12</p>
         </div>
       </div>
 
@@ -344,19 +344,6 @@
       };
       const PHASE_ORDER = ['kurulum', 'hazir', 'cikis', '1', '2', '3', '4'];
 
-      const TRACKED_JOINTS = [
-        { idx: 15, name: 'Sol El' },
-        { idx: 16, name: 'Sağ El' },
-        { idx: 11, name: 'Sol Omuz' },
-        { idx: 12, name: 'Sağ Omuz' },
-        { idx: 23, name: 'Sol Kalça' },
-        { idx: 24, name: 'Sağ Kalça' },
-        { idx: 25, name: 'Sol Diz' },
-        { idx: 26, name: 'Sağ Diz' },
-        { idx: 27, name: 'Sol Ayak' },
-        { idx: 28, name: 'Sağ Ayak' }
-      ];
-
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
         soundType: 'gunshot', setCommandMode: 'hazir',
@@ -367,7 +354,8 @@
         baseHipY: null, baseHipX: null, prevShoulderX: null,
         frontFoot: null, activeDriveFoot: null, awaitingGroundContact: false,
         peakAnkleY: 0, lastAnkleY: 0, lastStepTime: 0, prevReplayTime: 0,
-        shotPerfMs: null, baselinePose: null, reactionMs: null, reactionPart: null
+        shotPerfMs: null, trackedHandIdx: null, trackedHandName: null,
+        baselineHand: null, reactionMs: null, reactionPart: null
       };
 
       const byId = (id) => document.getElementById(id);
@@ -654,45 +642,58 @@
         }
       }
 
+      function pickNearestHandIndex(lm) {
+        const left = lm[15], right = lm[16];
+        if (!left && !right) return null;
+        if (left && !right) return 15;
+        if (!left && right) return 16;
+
+        // MediaPipe'ta z negatifse kameraya daha yakındır
+        const lz = typeof left.z === 'number' ? left.z : 0;
+        const rz = typeof right.z === 'number' ? right.z : 0;
+        if (Math.abs(lz - rz) > 0.04) {
+          return lz < rz ? 15 : 16;
+        }
+        const lv = typeof left.visibility === 'number' ? left.visibility : 0.5;
+        const rv = typeof right.visibility === 'number' ? right.visibility : 0.5;
+        return lv >= rv ? 15 : 16;
+      }
+
       function measureReactionFromLandmarks(lm) {
         if (!lm || state.reactionMs !== null) return;
 
-        // Hazır bekleme anında sabit pozisyonu kaydet
+        // Hazır/kurulum sırasında kameraya en yakın eli seç ve referansını al
         if (state.shotPerfMs === null) {
-          state.baselinePose = TRACKED_JOINTS.map((j) =>
-            lm[j.idx] ? { x: lm[j.idx].x, y: lm[j.idx].y } : null
-          );
+          const idx = pickNearestHandIndex(lm);
+          if (idx !== null && lm[idx]) {
+            state.trackedHandIdx = idx;
+            state.trackedHandName = idx === 15 ? 'Sol El' : 'Sağ El';
+            state.baselineHand = { x: lm[idx].x, y: lm[idx].y };
+          }
           return;
         }
 
-        if (!state.baselinePose) {
-          state.baselinePose = TRACKED_JOINTS.map((j) =>
-            lm[j.idx] ? { x: lm[j.idx].x, y: lm[j.idx].y } : null
-          );
+        if (state.trackedHandIdx === null) {
+          state.trackedHandIdx = pickNearestHandIndex(lm);
+          if (state.trackedHandIdx !== null) {
+            state.trackedHandName = state.trackedHandIdx === 15 ? 'Sol El' : 'Sağ El';
+          }
+        }
+        const hand = state.trackedHandIdx !== null ? lm[state.trackedHandIdx] : null;
+        if (!hand) return;
+
+        if (!state.baselineHand) {
+          state.baselineHand = { x: hand.x, y: hand.y };
           return;
         }
 
         const dtMs = performance.now() - state.shotPerfMs;
         if (dtMs < 60 || dtMs > 1500) return;
 
-        let maxDist = 0;
-        let movedPart = null;
-
-        for (let i = 0; i < TRACKED_JOINTS.length; i++) {
-          const cur = lm[TRACKED_JOINTS[i].idx];
-          const base = state.baselinePose[i];
-          if (!cur || !base) continue;
-
-          const dist = Math.hypot(cur.x - base.x, cur.y - base.y);
-          if (dist > maxDist) {
-            maxDist = dist;
-            movedPart = TRACKED_JOINTS[i].name;
-          }
-        }
-
-        if (maxDist > 0.01 && movedPart) {
+        const dist = Math.hypot(hand.x - state.baselineHand.x, hand.y - state.baselineHand.y);
+        if (dist > 0.01) {
           state.reactionMs = Math.round(dtMs);
-          state.reactionPart = movedPart;
+          state.reactionPart = state.trackedHandName || 'El';
           updateReactionPill();
         }
       }
@@ -866,8 +867,10 @@
       function startPoseLoop() {
         stopPoseLoop();
         const tick = (nowMs) => {
-          if (!state.poseOverlayEnabled) { rafId = null; return; }
           const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
+          const needSilentReaction = !modalOpen && mediaStream && state.shotPerfMs !== null && state.reactionMs === null;
+          if (!state.poseOverlayEnabled && !needSilentReaction) { rafId = null; return; }
+
           const canvas = byId(modalOpen ? 'replayPoseCanvas' : 'livePoseCanvas');
           const vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
 
@@ -886,7 +889,7 @@
             }
           }
 
-          if (lastLandmarks && canvas && vid) {
+          if (state.poseOverlayEnabled && lastLandmarks && canvas && vid) {
             drawReferenceStyleOverlay(canvas, vid, lastLandmarks);
           }
           rafId = requestAnimationFrame(tick);
@@ -981,6 +984,7 @@
       function startShot() {
         resetPhaseTracker(); state.phaseKey = 'cikis'; updatePhaseUI();
         state.shotPerfMs = performance.now(); state.reactionMs = null; state.reactionPart = null;
+        if (mediaStream) ensurePose().then(() => startPoseLoop());
         playExitSound(); triggerFlash('flashOverlay', 'flash-active', 300);
 
         let rec = false;
@@ -1029,9 +1033,9 @@
 
       function startSeq() {
         ensureAudio(); closeModal(); stopSeq();
-        state.lastHoldDurationSec = null; state.shotPerfMs = null; state.baselinePose = null;
-        state.reactionMs = null; state.reactionPart = null;
-        if (state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop());
+        state.lastHoldDurationSec = null; state.shotPerfMs = null; state.trackedHandIdx = null;
+        state.trackedHandName = null; state.baselineHand = null; state.reactionMs = null; state.reactionPart = null;
+        if (mediaStream) ensurePose().then(() => startPoseLoop());
         byId('startBtn').classList.add('hidden');
         byId('stopBtn').classList.remove('hidden');
         let rem = state.prepSeconds;
