@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.11 • 29.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.12 • 29.12</p>
         </div>
       </div>
 
@@ -294,6 +294,7 @@
         </button>
         <button id="modalManualBtn" type="button" aria-pressed="false" class="px-3.5 py-1.5 rounded-full bg-black/80 border border-amber-400/60 text-amber-200 text-xs font-extrabold">Manuel 3 Nokta</button>
         <div class="flex items-center gap-1.5">
+          <button id="modalSaveBtn" type="button" class="hidden px-3 py-1.5 rounded-full bg-cyan-400 text-slate-950 text-xs font-black">↓ Kaydet</button>
           <button id="modalRepeatBtn" type="button" class="px-3 py-1.5 rounded-full bg-emerald-500 text-slate-950 text-xs font-black">↺ Tekrar</button>
           <button id="modalCloseBtn" type="button" class="w-8 h-8 rounded-full bg-black/75 border border-white/25 text-white text-sm font-bold">✕</button>
         </div>
@@ -355,7 +356,7 @@
       };
 
       const byId = (id) => document.getElementById(id);
-      let audioCtx = null, reverbBuffer = null, mediaStream = null, mediaRecorder = null, recordedChunks = [], currentClipUrl = null;
+      let audioCtx = null, reverbBuffer = null, mediaStream = null, mediaRecorder = null, recordedChunks = [], currentClipBlob = null, currentClipMime = 'video/webm', currentClipUrl = null;
       let prepTimer = null, holdTimer = null, recTimer = null, recStopTimer = null;
       let poseInstance = null, poseLoading = false, poseBusy = false, rafId = null;
       let lastLandmarks = null, lastSentTime = -1, lastSendMs = 0;
@@ -504,6 +505,49 @@
         void el.offsetWidth;
         el.classList.add(cls);
         setTimeout(() => { el.classList.add('hidden'); el.classList.remove(cls); }, ms);
+      }
+
+      function getRecorderMime() {
+        if (!window.MediaRecorder || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+        const candidates = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+        return candidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+      }
+
+      function buildClipFilename(mime) {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const stamp = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '-' + pad(d.getHours()) + '-' + pad(d.getMinutes());
+        const ext = (mime || '').includes('mp4') ? 'mp4' : 'webm';
+        return 'sprint-cikis-' + stamp + '.' + ext;
+      }
+
+      async function saveCurrentClip() {
+        if (!currentClipBlob && !currentClipUrl) {
+          showToast('Kaydedilecek video bulunamadı.', 'warning');
+          return;
+        }
+        const mime = currentClipMime || (currentClipBlob && currentClipBlob.type) || 'video/webm';
+        const fileName = buildClipFilename(mime);
+
+        try {
+          if (currentClipBlob && navigator.share && navigator.canShare) {
+            const file = new File([currentClipBlob], fileName, { type: mime });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({ files: [file], title: 'Sprint Çıkış Videosu' });
+              return;
+            }
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+
+        const a = document.createElement('a');
+        a.href = currentClipUrl || URL.createObjectURL(currentClipBlob);
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast('Video indiriliyor: ' + fileName);
       }
 
       function syncCanvasToVideo(canvas, video) {
@@ -809,11 +853,14 @@
         }
       }
 
-      function openModal(url, fileName) {
+      function openModal(url, fileName, canSave) {
         const modal = byId('fullscreenReplayModal'), vid = byId('replayVideo');
         if (!modal || !vid) return;
         resetPhaseTracker(); state.prevReplayTime = 0; state.manualPoints = []; state.manualMode = false; lastSentTime = -1;
         vid.src = url; vid.playbackRate = state.playbackSpeed; vid.currentTime = 0;
+
+        const saveBtn = byId('modalSaveBtn');
+        if (saveBtn) saveBtn.classList.toggle('hidden', !canSave);
 
         const filePill = byId('replayFilePill');
         if (filePill) {
@@ -858,14 +905,19 @@
         let rec = false;
         if (mediaStream && window.MediaRecorder) {
           recordedChunks = [];
+          const mime = getRecorderMime();
+          currentClipMime = mime || 'video/webm';
           try {
-            mediaRecorder = new MediaRecorder(mediaStream);
+            mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
             mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
             mediaRecorder.onstop = () => {
               if (recordedChunks.length > 0) {
                 if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
-                currentClipUrl = URL.createObjectURL(new Blob(recordedChunks, { type: 'video/webm' }));
-                openModal(currentClipUrl, null);
+                const outMime = mediaRecorder.mimeType || currentClipMime || 'video/webm';
+                currentClipMime = outMime;
+                currentClipBlob = new Blob(recordedChunks, { type: outMime });
+                currentClipUrl = URL.createObjectURL(currentClipBlob);
+                openModal(currentClipUrl, null, true);
               }
             };
             mediaRecorder.start(100); rec = true;
@@ -958,14 +1010,17 @@
         if (!f) return;
         if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
         state.lastHoldDurationSec = null;
+        currentClipBlob = f;
+        currentClipMime = f.type || 'video/mp4';
         currentClipUrl = URL.createObjectURL(f);
-        openModal(currentClipUrl, f.name);
+        openModal(currentClipUrl, f.name, false);
       };
 
       byId('startBtn').onclick = startSeq;
       byId('stopBtn').onclick = () => stopSeq('Döngü durduruldu.');
       byId('testSetSoundBtn').onclick = playCommandVoice;
       byId('testSoundBtn').onclick = playExitSound;
+      byId('modalSaveBtn').onclick = saveCurrentClip;
       byId('modalCloseBtn').onclick = closeModal;
       byId('modalRepeatBtn').onclick = () => { closeModal(); startSeq(); };
       byId('modalPlayPauseBtn').onclick = () => { const v = byId('replayVideo'); if (v.paused) v.play().catch(() => {}); else v.pause(); };
