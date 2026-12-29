@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.12 • 29.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.14 • 29.12</p>
         </div>
       </div>
 
@@ -280,6 +280,7 @@
         <div class="flex flex-wrap items-center gap-1.5">
           <span id="replaySpeedPill" class="px-3 py-1 rounded-full bg-black/75 border border-white/15 text-emerald-300 text-xs font-extrabold tabular-nums">1x</span>
           <span id="replayHoldPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-amber-400/40 text-amber-300 text-xs font-extrabold tabular-nums">Bekleme: 2.43 sn</span>
+          <span id="replayReactionPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-xs font-extrabold tabular-nums">Reaksiyon: ~0 ms</span>
         </div>
         <span id="replayFilePill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-[11px] font-bold truncate max-w-full">video.mp4</span>
         <span id="leadFootPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-white/15 text-white text-[11px] font-extrabold">Sol Önde</span>
@@ -343,16 +344,30 @@
       };
       const PHASE_ORDER = ['kurulum', 'hazir', 'cikis', '1', '2', '3', '4'];
 
+      const TRACKED_JOINTS = [
+        { idx: 15, name: 'Sol El' },
+        { idx: 16, name: 'Sağ El' },
+        { idx: 11, name: 'Sol Omuz' },
+        { idx: 12, name: 'Sağ Omuz' },
+        { idx: 23, name: 'Sol Kalça' },
+        { idx: 24, name: 'Sağ Kalça' },
+        { idx: 25, name: 'Sol Diz' },
+        { idx: 26, name: 'Sağ Diz' },
+        { idx: 27, name: 'Sol Ayak' },
+        { idx: 28, name: 'Sağ Ayak' }
+      ];
+
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
         soundType: 'gunshot', setCommandMode: 'hazir',
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
-        facingMode: 'environment', lastHoldDurationSec: null,
+        facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
         phaseMode: 'auto', phaseKey: 'kurulum',
         baseHipY: null, baseHipX: null, prevShoulderX: null,
         frontFoot: null, activeDriveFoot: null, awaitingGroundContact: false,
-        peakAnkleY: 0, lastAnkleY: 0, lastStepTime: 0, prevReplayTime: 0
+        peakAnkleY: 0, lastAnkleY: 0, lastStepTime: 0, prevReplayTime: 0,
+        shotPerfMs: null, baselinePose: null, reactionMs: null, reactionPart: null
       };
 
       const byId = (id) => document.getElementById(id);
@@ -614,13 +629,62 @@
         const key = state.phaseMode === 'auto' ? state.phaseKey : state.phaseMode;
         const target = PHASE_TARGETS[key] || PHASE_TARGETS.kurulum;
         if (byId('phaseNotePill')) byId('phaseNotePill').textContent = (state.phaseMode === 'auto' ? 'Oto · ' : '') + target.name;
-        if (byId('poseSummaryText')) byId('poseSummaryText').textContent = 'Aktif faz: ' + target.name + ' • Akıcı çift bacak takibi';
+        if (byId('poseSummaryText')) byId('poseSummaryText').textContent = 'Aktif faz: ' + target.name + ' • Max FPS otomatik';
         document.querySelectorAll('.phase-opt').forEach((b) => {
           const active = b.dataset.phase === state.phaseMode;
           b.className = active
             ? 'phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200'
             : 'phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200';
         });
+      }
+
+      function measureReactionFromLandmarks(lm) {
+        if (!lm || state.reactionMs !== null) return;
+
+        // Silah henüz çalmadıysa (Hazır bekleme anı) sabit pozisyonu kaydet
+        if (state.shotPerfMs === null) {
+          state.baselinePose = TRACKED_JOINTS.map((j) =>
+            lm[j.idx] ? { x: lm[j.idx].x, y: lm[j.idx].y } : null
+          );
+          return;
+        }
+
+        // Silah çaldı ama baseline henüz alınmadıysa bu kareyi referans al
+        if (!state.baselinePose) {
+          state.baselinePose = TRACKED_JOINTS.map((j) =>
+            lm[j.idx] ? { x: lm[j.idx].x, y: lm[j.idx].y } : null
+          );
+          return;
+        }
+
+        const dtMs = performance.now() - state.shotPerfMs;
+        if (dtMs < 60 || dtMs > 1200) return;
+
+        let maxDist = 0;
+        let movedPart = null;
+
+        for (let i = 0; i < TRACKED_JOINTS.length; i++) {
+          const cur = lm[TRACKED_JOINTS[i].idx];
+          const base = state.baselinePose[i];
+          if (!cur || !base) continue;
+          if (typeof cur.visibility === 'number' && cur.visibility < 0.5) continue;
+
+          const dist = Math.hypot(cur.x - base.x, cur.y - base.y);
+          if (dist > maxDist) {
+            maxDist = dist;
+            movedPart = TRACKED_JOINTS[i].name;
+          }
+        }
+
+        if (maxDist > 0.015 && movedPart) {
+          state.reactionMs = Math.round(dtMs);
+          state.reactionPart = movedPart;
+          const pill = byId('replayReactionPill');
+          if (pill) {
+            pill.textContent = 'Reaksiyon: ~' + state.reactionMs + ' ms (' + movedPart + ')';
+            pill.classList.remove('hidden');
+          }
+        }
       }
 
       function updateAutoPhase(leftAnkle, rightAnkle, shoulder, hip, videoTime) {
@@ -771,6 +835,7 @@
             poseBusy = false;
             if (!r.poseLandmarks || r.poseLandmarks.length < 29) return;
             lastLandmarks = r.poseLandmarks;
+            measureReactionFromLandmarks(lastLandmarks);
             const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
             const vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
             if (vid && state.phaseMode === 'auto') {
@@ -874,6 +939,13 @@
             holdPill.classList.remove('hidden');
           } else holdPill.classList.add('hidden');
         }
+        const rxPill = byId('replayReactionPill');
+        if (rxPill) {
+          if (!fileName && state.reactionMs !== null) {
+            rxPill.textContent = 'Reaksiyon: ~' + state.reactionMs + ' ms' + (state.reactionPart ? ' (' + state.reactionPart + ')' : '');
+            rxPill.classList.remove('hidden');
+          } else rxPill.classList.add('hidden');
+        }
         if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x';
         syncAnalyzeUI();
         modal.classList.add('is-open');
@@ -900,6 +972,7 @@
 
       function startShot() {
         resetPhaseTracker(); state.phaseKey = 'cikis'; updatePhaseUI();
+        state.shotPerfMs = performance.now(); state.reactionMs = null; state.reactionPart = null;
         playExitSound(); triggerFlash('flashOverlay', 'flash-active', 300);
 
         let rec = false;
@@ -948,7 +1021,8 @@
 
       function startSeq() {
         ensureAudio(); closeModal(); stopSeq();
-        state.lastHoldDurationSec = null;
+        state.lastHoldDurationSec = null; state.shotPerfMs = null; state.baselinePose = null;
+        state.reactionMs = null; state.reactionPart = null;
         byId('startBtn').classList.add('hidden');
         byId('stopBtn').classList.remove('hidden');
         let rem = state.prepSeconds;
@@ -978,6 +1052,24 @@
         }, 1000);
       }
 
+      async function requestMaxFpsStream() {
+        const baseConstraints = { facingMode: state.facingMode, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 120, max: 120 } };
+        let stream = await navigator.mediaDevices.getUserMedia({ video: baseConstraints, audio: false });
+        const track = stream.getVideoTracks && stream.getVideoTracks()[0];
+        if (track && typeof track.getCapabilities === 'function') {
+          const caps = track.getCapabilities();
+          const maxCap = Math.round((caps && caps.frameRate && caps.frameRate.max) || 0);
+          if (maxCap >= 60) {
+            try {
+              await track.applyConstraints({ frameRate: { ideal: maxCap, max: maxCap } });
+            } catch (_) {}
+          }
+        }
+        const settings = track && typeof track.getSettings === 'function' ? track.getSettings() : {};
+        state.actualFps = settings.frameRate ? Math.round(settings.frameRate) : null;
+        return stream;
+      }
+
       async function startCamera() {
         ensureAudio();
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -985,11 +1077,12 @@
         }
         try {
           if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
-          mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: state.facingMode, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+          mediaStream = await requestMaxFpsStream();
           const v = byId('liveVideo'); v.srcObject = mediaStream; await v.play().catch(() => {});
           byId('cameraPlaceholder').classList.add('hidden');
           byId('cameraDot').className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
-          byId('cameraStateText').textContent = 'Kamera: ' + (state.facingMode === 'environment' ? 'Arka' : 'Ön');
+          const fpsLabel = state.actualFps ? ' · ' + state.actualFps + ' FPS' : '';
+          byId('cameraStateText').textContent = 'Kamera: ' + (state.facingMode === 'environment' ? 'Arka' : 'Ön') + fpsLabel;
           if (state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop());
         } catch (e) { showToast('Kamera açılamadı (' + (e.name || 'hata') + '). Sadece Ses Modu aktif.', 'warning'); }
       }
@@ -1009,7 +1102,7 @@
         const f = byId('galleryVideoInput').files && byId('galleryVideoInput').files[0];
         if (!f) return;
         if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
-        state.lastHoldDurationSec = null;
+        state.lastHoldDurationSec = null; state.reactionMs = null; state.reactionPart = null;
         currentClipBlob = f;
         currentClipMime = f.type || 'video/mp4';
         currentClipUrl = URL.createObjectURL(f);
