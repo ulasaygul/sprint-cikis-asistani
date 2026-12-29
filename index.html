@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.14 • 29.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.15 • 29.12</p>
         </div>
       </div>
 
@@ -638,10 +638,26 @@
         });
       }
 
+      function updateReactionPill() {
+        const pill = byId('replayReactionPill');
+        if (!pill) return;
+        if (state.reactionMs !== null) {
+          pill.textContent = 'Reaksiyon: ~' + state.reactionMs + ' ms' + (state.reactionPart ? ' (' + state.reactionPart + ')' : '');
+          pill.className = 'px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-xs font-extrabold tabular-nums';
+          pill.classList.remove('hidden');
+        } else if (state.shotPerfMs !== null) {
+          pill.textContent = 'Reaksiyon: Ölçülemedi';
+          pill.className = 'px-3 py-1 rounded-full bg-black/75 border border-slate-500/40 text-slate-300 text-xs font-extrabold tabular-nums';
+          pill.classList.remove('hidden');
+        } else {
+          pill.classList.add('hidden');
+        }
+      }
+
       function measureReactionFromLandmarks(lm) {
         if (!lm || state.reactionMs !== null) return;
 
-        // Silah henüz çalmadıysa (Hazır bekleme anı) sabit pozisyonu kaydet
+        // Hazır bekleme anında sabit pozisyonu kaydet
         if (state.shotPerfMs === null) {
           state.baselinePose = TRACKED_JOINTS.map((j) =>
             lm[j.idx] ? { x: lm[j.idx].x, y: lm[j.idx].y } : null
@@ -649,7 +665,6 @@
           return;
         }
 
-        // Silah çaldı ama baseline henüz alınmadıysa bu kareyi referans al
         if (!state.baselinePose) {
           state.baselinePose = TRACKED_JOINTS.map((j) =>
             lm[j.idx] ? { x: lm[j.idx].x, y: lm[j.idx].y } : null
@@ -658,7 +673,7 @@
         }
 
         const dtMs = performance.now() - state.shotPerfMs;
-        if (dtMs < 60 || dtMs > 1200) return;
+        if (dtMs < 60 || dtMs > 1500) return;
 
         let maxDist = 0;
         let movedPart = null;
@@ -667,7 +682,6 @@
           const cur = lm[TRACKED_JOINTS[i].idx];
           const base = state.baselinePose[i];
           if (!cur || !base) continue;
-          if (typeof cur.visibility === 'number' && cur.visibility < 0.5) continue;
 
           const dist = Math.hypot(cur.x - base.x, cur.y - base.y);
           if (dist > maxDist) {
@@ -676,14 +690,10 @@
           }
         }
 
-        if (maxDist > 0.015 && movedPart) {
+        if (maxDist > 0.01 && movedPart) {
           state.reactionMs = Math.round(dtMs);
           state.reactionPart = movedPart;
-          const pill = byId('replayReactionPill');
-          if (pill) {
-            pill.textContent = 'Reaksiyon: ~' + state.reactionMs + ' ms (' + movedPart + ')';
-            pill.classList.remove('hidden');
-          }
+          updateReactionPill();
         }
       }
 
@@ -869,8 +879,8 @@
 
           if (vid && vid.readyState >= 2 && poseInstance && !poseBusy) {
             const t = vid.currentTime || 0;
-            const minGapMs = modalOpen ? 45 : 70;
-            if (Math.abs(t - lastSentTime) > 0.015 && (nowMs - lastSendMs) >= minGapMs) {
+            const minGapMs = modalOpen ? 45 : 55;
+            if (Math.abs(t - lastSentTime) > 0.01 || (nowMs - lastSendMs) >= minGapMs) {
               lastSentTime = t; lastSendMs = nowMs; poseBusy = true;
               poseInstance.send({ image: vid }).catch(() => { poseBusy = false; });
             }
@@ -939,12 +949,10 @@
             holdPill.classList.remove('hidden');
           } else holdPill.classList.add('hidden');
         }
-        const rxPill = byId('replayReactionPill');
-        if (rxPill) {
-          if (!fileName && state.reactionMs !== null) {
-            rxPill.textContent = 'Reaksiyon: ~' + state.reactionMs + ' ms' + (state.reactionPart ? ' (' + state.reactionPart + ')' : '');
-            rxPill.classList.remove('hidden');
-          } else rxPill.classList.add('hidden');
+        if (fileName) {
+          byId('replayReactionPill').classList.add('hidden');
+        } else {
+          updateReactionPill();
         }
         if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x';
         syncAnalyzeUI();
@@ -1023,6 +1031,7 @@
         ensureAudio(); closeModal(); stopSeq();
         state.lastHoldDurationSec = null; state.shotPerfMs = null; state.baselinePose = null;
         state.reactionMs = null; state.reactionPart = null;
+        if (state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop());
         byId('startBtn').classList.add('hidden');
         byId('stopBtn').classList.remove('hidden');
         let rem = state.prepSeconds;
