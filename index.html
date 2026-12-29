@@ -80,6 +80,7 @@
       display: flex !important;
       pointer-events: auto;
     }
+    #replayPoseCanvas.manual-active { pointer-events: auto; cursor: crosshair; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -93,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.8 • 29.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.10 • 29.12</p>
         </div>
       </div>
 
@@ -120,8 +121,8 @@
 
     <input id="galleryVideoInput" type="file" accept="video/*" class="hidden" />
 
-    <section class="relative w-full aspect-[9/16] max-h-[68vh] mx-auto rounded-3xl overflow-hidden bg-[#151c28] border border-slate-800 shadow-2xl">
-      <video id="liveVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+    <section class="relative w-full aspect-[9/16] max-h-[68vh] mx-auto rounded-3xl overflow-hidden bg-black border border-slate-800 shadow-2xl">
+      <video id="liveVideo" autoplay playsinline muted class="w-full h-full object-contain bg-black"></video>
       <canvas id="livePoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-10"></canvas>
 
       <div id="flashOverlay" class="pointer-events-none hidden absolute inset-0 bg-emerald-300 z-30"></div>
@@ -262,7 +263,7 @@
 
       <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">
         <div>
-          <span class="text-xs font-bold text-slate-200 block">7 Faz Analizi</span>
+          <span class="text-xs font-bold text-slate-200 block">7 Faz + Çift Bacak Analizi</span>
           <span id="poseSummaryText" class="text-[11px] text-slate-400">Tekrar ekranındaki Analiz Et butonuyla aç/kapa.</span>
         </div>
         <button id="togglePoseOverlayBtn" type="button" class="px-3.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-xs font-bold text-cyan-300">Açık</button>
@@ -275,30 +276,54 @@
     <canvas id="replayPoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-[5]"></canvas>
 
     <div class="pointer-events-none absolute top-0 left-0 right-0 flex items-start justify-between gap-2 p-3 z-10">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span id="replaySpeedPill" class="px-3 py-1 rounded-full bg-black/65 border border-white/15 text-emerald-300 text-xs font-extrabold tabular-nums">0.5x</span>
-        <span id="replayHoldPill" class="hidden px-3 py-1 rounded-full bg-black/65 border border-amber-400/40 text-amber-300 text-xs font-extrabold tabular-nums">Bekleme: 2.43 sn</span>
-        <span id="replayPhasePill" class="px-3 py-1 rounded-full bg-black/65 border border-cyan-400/40 text-cyan-300 text-xs font-extrabold">Faz: Kurulum</span>
+      <div class="flex flex-col items-start gap-1.5 max-w-[60%]">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span id="replaySpeedPill" class="px-3 py-1 rounded-full bg-black/75 border border-white/15 text-emerald-300 text-xs font-extrabold tabular-nums">0.5x</span>
+          <span id="replayHoldPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-amber-400/40 text-amber-300 text-xs font-extrabold tabular-nums">Bekleme: 2.43 sn</span>
+        </div>
+        <span id="replayFilePill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-[11px] font-bold truncate max-w-full">video.mp4</span>
+        <span id="leadFootPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-white/15 text-white text-[11px] font-extrabold">Sol Önde</span>
+        <span id="bioFeedbackPill" class="hidden px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/50 text-emerald-200 text-[11px] font-extrabold">Adım 1: Uygun</span>
+        <span id="manualHintPill" class="hidden px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold">Manuel: Omuz → Kalça → Diz dokun</span>
       </div>
-      <div class="pointer-events-auto flex items-center gap-1.5">
-        <button id="modalAnalyzeToggleBtn" type="button" aria-pressed="true" class="px-3 py-1.5 rounded-full bg-cyan-500/25 border border-cyan-400 text-cyan-200 text-xs font-black">Analiz Et</button>
-        <button id="modalRepeatBtn" type="button" class="px-3 py-1.5 rounded-full bg-emerald-500 text-slate-950 text-xs font-black">↺ Tekrar</button>
-        <button id="modalCloseBtn" type="button" class="w-8 h-8 rounded-full bg-black/65 border border-white/25 text-white text-sm font-bold">✕</button>
+
+      <div class="pointer-events-auto flex flex-col items-end gap-1.5">
+        <button id="modalAnalyzeToggleBtn" type="button" aria-pressed="true" class="px-3.5 py-1.5 rounded-full bg-emerald-950/90 border border-emerald-400 text-emerald-200 text-xs font-black flex items-center gap-1.5">
+          <span id="modalAnalyzeDot" class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+          <span id="modalAnalyzeLabel">Analiz: Açık</span>
+        </button>
+        <button id="modalManualBtn" type="button" aria-pressed="false" class="px-3.5 py-1.5 rounded-full bg-black/80 border border-amber-400/60 text-amber-200 text-xs font-extrabold">Manuel 3 Nokta</button>
+        <div class="flex items-center gap-1.5">
+          <button id="modalRepeatBtn" type="button" class="px-3 py-1.5 rounded-full bg-emerald-500 text-slate-950 text-xs font-black">↺ Tekrar</button>
+          <button id="modalCloseBtn" type="button" class="w-8 h-8 rounded-full bg-black/75 border border-white/25 text-white text-sm font-bold">✕</button>
+        </div>
       </div>
     </div>
 
-    <div class="pointer-events-none absolute bottom-0 left-0 right-0 p-3 z-10">
-      <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/65 border border-white/15 rounded-2xl px-3 py-2 flex items-center gap-2.5">
+    <div class="pointer-events-none absolute bottom-0 left-0 right-0 p-3 z-10 flex flex-col gap-2">
+      <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/80 border border-white/15 rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-center gap-1.5">
+        <button type="button" data-phase="auto" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200">Oto</button>
+        <button type="button" data-phase="cikis" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Takoz</button>
+        <button type="button" data-phase="1" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 1</button>
+        <button type="button" data-phase="2" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 2</button>
+        <button type="button" data-phase="3" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 3</button>
+        <button type="button" data-phase="4" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 4+</button>
+        <span id="phaseNotePill" class="text-[10px] font-bold text-slate-300 px-1.5">Oto · Kurulum</span>
+      </div>
+
+      <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/80 border border-white/15 rounded-2xl px-3 py-2 flex items-center gap-2">
         <button id="modalPlayPauseBtn" type="button" class="w-8 h-8 rounded-xl bg-white/10 text-white text-xs font-bold">❚❚</button>
-        <div class="flex-1 flex items-center gap-2">
+        <button id="framePrevBtn" type="button" class="w-7 h-8 rounded-xl bg-white/10 text-white text-sm font-black">&lt;</button>
+        <button id="frameNextBtn" type="button" class="w-7 h-8 rounded-xl bg-white/10 text-white text-sm font-black">&gt;</button>
+        <div class="flex-1 flex items-center gap-1.5 min-w-0">
           <span id="modalCurrentTime" class="text-[10px] font-bold text-slate-200 tabular-nums w-8 text-right">0.0</span>
           <input id="modalScrubber" type="range" min="0" max="100" value="0" step="0.1" class="w-full scrubber-slider" />
           <span id="modalTotalTime" class="text-[10px] font-bold text-slate-400 tabular-nums w-8">3.0</span>
         </div>
         <div class="flex items-center gap-1">
           <button type="button" data-modal-speed="0.25" class="modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-white/15 bg-white/5 text-slate-300">0.25x</button>
-          <button type="button" data-modal-speed="0.5" class="modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-emerald-400 bg-emerald-500/25 text-emerald-300">0.5x</button>
-          <button type="button" data-modal-speed="1" class="modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-white/15 bg-white/5 text-slate-300">1x</button>
+          <button type="button" data-modal-speed="0.5" class="modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-white/15 bg-white/5 text-slate-300">0.5x</button>
+          <button type="button" data-modal-speed="1" class="modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-emerald-400 bg-emerald-500/25 text-emerald-300">1x</button>
         </div>
       </div>
     </div>
@@ -306,20 +331,33 @@
 
   <script>
     (function () {
-      const PHASE_LABELS = ['Kurulum', 'Hazır', 'Takoz Çıkış', 'Adım 1', 'Adım 2', 'Adım 3', 'Adım 4+'];
+      const PHASE_TARGETS = {
+        kurulum: { name: 'Kurulum', short: 'KRL', torsoMin: 18, torsoMax: 42, swingMin: 70, swingMax: 115 },
+        hazir: { name: 'Hazır', short: 'HZR', torsoMin: 25, torsoMax: 48, swingMin: 80, swingMax: 115 },
+        cikis: { name: 'Takoz Çıkış', short: 'ÇKŞ', torsoMin: 30, torsoMax: 52, swingMin: 55, swingMax: 95 },
+        '1': { name: 'Adım 1', short: 'A1', torsoMin: 35, torsoMax: 54, swingMin: 50, swingMax: 90 },
+        '2': { name: 'Adım 2', short: 'A2', torsoMin: 45, torsoMax: 62, swingMin: 55, swingMax: 98 },
+        '3': { name: 'Adım 3', short: 'A3', torsoMin: 54, torsoMax: 70, swingMin: 60, swingMax: 105 },
+        '4': { name: 'Adım 4+', short: 'A4+', torsoMin: 62, torsoMax: 82, swingMin: 65, swingMax: 115 }
+      };
+      const PHASE_ORDER = ['kurulum', 'hazir', 'cikis', '1', '2', '3', '4'];
+
       const state = {
-        prepSeconds: 7, recordSeconds: 3, playbackSpeed: 0.5,
+        prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
         soundType: 'gunshot', setCommandMode: 'hazir',
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
-        facingMode: 'environment', isRunning: false, lastHoldDurationSec: null,
-        poseOverlayEnabled: true, detectedPhase: 0,
-        lastAnkleDiff: 0, lastPhaseTime: 0, prevReplayTime: 0
+        facingMode: 'environment', lastHoldDurationSec: null,
+        poseOverlayEnabled: true, manualMode: false, manualPoints: [],
+        phaseMode: 'auto', phaseKey: 'kurulum',
+        baseHipY: null, baseHipX: null, prevShoulderX: null,
+        frontFoot: null, activeDriveFoot: null, awaitingGroundContact: false,
+        peakAnkleY: 0, lastAnkleY: 0, lastStepTime: 0, prevReplayTime: 0
       };
 
       const byId = (id) => document.getElementById(id);
       let audioCtx = null, reverbBuffer = null, mediaStream = null, mediaRecorder = null, recordedChunks = [], currentClipUrl = null;
       let prepTimer = null, holdTimer = null, recTimer = null, recStopTimer = null;
-      let poseInstance = null, poseLoading = false;
+      let poseInstance = null, poseLoading = false, poseBusy = false;
 
       function showToast(msg, variant = 'info') {
         const box = byId('toastBox'), txt = byId('toastText');
@@ -344,9 +382,7 @@
       }
 
       function makeSoftClipCurve(amount) {
-        const samples = 44100;
-        const curve = new Float32Array(samples);
-        const deg = Math.PI / 180;
+        const samples = 44100, curve = new Float32Array(samples), deg = Math.PI / 180;
         for (let i = 0; i < samples; i++) {
           const x = (i * 2) / samples - 1;
           curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x));
@@ -356,8 +392,7 @@
 
       function getReverbBuffer(ctx) {
         if (reverbBuffer) return reverbBuffer;
-        const len = Math.floor(ctx.sampleRate * 0.48);
-        const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+        const len = Math.floor(ctx.sampleRate * 0.48), buf = ctx.createBuffer(2, len, ctx.sampleRate);
         for (let ch = 0; ch < 2; ch++) {
           const data = buf.getChannelData(ch);
           for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.8);
@@ -371,26 +406,16 @@
         if (!audioCtx) return;
         const now = audioCtx.currentTime;
         const clipper = audioCtx.createWaveShaper();
-        clipper.curve = makeSoftClipCurve(34);
-        clipper.oversample = '2x';
-
+        clipper.curve = makeSoftClipCurve(34); clipper.oversample = '2x';
         const comp = audioCtx.createDynamicsCompressor();
-        comp.threshold.setValueAtTime(-10, now);
-        comp.ratio.setValueAtTime(12, now);
-        comp.attack.setValueAtTime(0.001, now);
-        comp.release.setValueAtTime(0.11, now);
-
-        const master = audioCtx.createGain();
-        master.gain.setValueAtTime(1.5, now);
+        comp.threshold.setValueAtTime(-10, now); comp.ratio.setValueAtTime(12, now);
+        comp.attack.setValueAtTime(0.001, now); comp.release.setValueAtTime(0.11, now);
+        const master = audioCtx.createGain(); master.gain.setValueAtTime(1.5, now);
         clipper.connect(comp); comp.connect(master); master.connect(audioCtx.destination);
-
-        const conv = audioCtx.createConvolver();
-        conv.buffer = getReverbBuffer(audioCtx);
-        const wet = audioCtx.createGain();
-        wet.gain.setValueAtTime(0.24, now);
+        const conv = audioCtx.createConvolver(); conv.buffer = getReverbBuffer(audioCtx);
+        const wet = audioCtx.createGain(); wet.gain.setValueAtTime(0.24, now);
         conv.connect(wet); wet.connect(clipper);
 
-        // 1. Süpersonik çatlama
         const crackLen = Math.max(1, Math.floor(audioCtx.sampleRate * 0.02));
         const crackBuf = audioCtx.createBuffer(1, crackLen, audioCtx.sampleRate);
         const crackData = crackBuf.getChannelData(0);
@@ -400,7 +425,6 @@
         const cg = audioCtx.createGain(); cg.gain.setValueAtTime(1.9, now); cg.gain.exponentialRampToValueAtTime(0.01, now + 0.02);
         crack.connect(hp); hp.connect(cg); cg.connect(clipper); crack.start(now);
 
-        // 2. Gövdeli patlama
         const blastLen = Math.floor(audioCtx.sampleRate * 0.20);
         const blastBuf = audioCtx.createBuffer(1, blastLen, audioCtx.sampleRate);
         const blastData = blastBuf.getChannelData(0);
@@ -410,15 +434,11 @@
         const bg = audioCtx.createGain(); bg.gain.setValueAtTime(1.8, now); bg.gain.exponentialRampToValueAtTime(0.005, now + 0.20);
         blast.connect(bp); bp.connect(bg); bg.connect(clipper); bg.connect(conv); blast.start(now);
 
-        // 3. Magnum kick
-        const boom = audioCtx.createOscillator();
-        boom.type = 'triangle';
-        boom.frequency.setValueAtTime(210, now);
-        boom.frequency.exponentialRampToValueAtTime(28, now + 0.16);
+        const boom = audioCtx.createOscillator(); boom.type = 'triangle';
+        boom.frequency.setValueAtTime(210, now); boom.frequency.exponentialRampToValueAtTime(28, now + 0.16);
         const boG = audioCtx.createGain(); boG.gain.setValueAtTime(1.9, now); boG.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
         boom.connect(boG); boG.connect(clipper); boom.start(now); boom.stop(now + 0.19);
 
-        // 4. Namlu kuyruğu
         const tailLen = Math.floor(audioCtx.sampleRate * 0.34);
         const tailBuf = audioCtx.createBuffer(1, tailLen, audioCtx.sampleRate);
         const tailData = tailBuf.getChannelData(0);
@@ -485,10 +505,260 @@
         setTimeout(() => { el.classList.add('hidden'); el.classList.remove(cls); }, ms);
       }
 
+      function syncCanvasToVideo(canvas, video) {
+        if (!canvas || !video) return;
+        const rect = video.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(1, Math.round(rect.width * dpr));
+        const h = Math.max(1, Math.round(rect.height * dpr));
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      }
+
+      function getVideoRenderRect(canvas, video) {
+        if (!canvas || !video || !video.videoWidth || !video.videoHeight) {
+          return { x: 0, y: 0, w: canvas ? canvas.width : 1, h: canvas ? canvas.height : 1 };
+        }
+        const cw = canvas.width, ch = canvas.height;
+        const vr = video.videoWidth / video.videoHeight, cr = cw / ch;
+        let rw = cw, rh = ch, rx = 0, ry = 0;
+        if (vr > cr) { rh = cw / vr; ry = (ch - rh) / 2; }
+        else { rw = ch * vr; rx = (cw - rw) / 2; }
+        return { x: rx, y: ry, w: rw, h: rh };
+      }
+
+      function computeAngleDeg(a, b, c) {
+        const abx = a.x - b.x, aby = a.y - b.y;
+        const cbx = c.x - b.x, cby = c.y - b.y;
+        const mag = Math.hypot(abx, aby) * Math.hypot(cbx, cby);
+        if (!mag) return 0;
+        return Math.round((Math.acos(Math.max(-1, Math.min(1, (abx * cbx + aby * cby) / mag))) * 180) / Math.PI);
+      }
+
+      function computeTorsoLeanDeg(shoulder, hip) {
+        const dx = Math.abs(shoulder.x - hip.x);
+        const dy = Math.max(0.0001, Math.abs(hip.y - shoulder.y));
+        return (Math.atan2(dx, dy) * 180) / Math.PI;
+      }
+
+      function drawJointDot(ctx, x, y, color, r) {
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = color; ctx.fill();
+        ctx.lineWidth = Math.max(2, r * 0.35); ctx.strokeStyle = '#0b0f17'; ctx.stroke();
+      }
+
+      function drawAngleTag(ctx, canvas, x, y, text, color) {
+        const fs = Math.max(13, Math.round(canvas.width * 0.025));
+        ctx.font = '800 ' + fs + 'px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+        const w = ctx.measureText(text).width + 14, h = fs + 8;
+        const bx = Math.min(canvas.width - w - 6, Math.max(6, x + 12));
+        const by = Math.min(canvas.height - h - 6, Math.max(6, y - h / 2));
+        ctx.fillStyle = 'rgba(11, 15, 23, 0.88)'; ctx.strokeStyle = color; ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(bx, by, w, h, 8);
+        else ctx.rect(bx, by, w, h);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f8fafc'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + 7, by + h / 2);
+      }
+
+      function resetPhaseTracker() {
+        state.phaseKey = 'kurulum';
+        state.baseHipY = null; state.baseHipX = null; state.prevShoulderX = null;
+        state.frontFoot = null; state.activeDriveFoot = null; state.awaitingGroundContact = false;
+        state.peakAnkleY = 0; state.lastAnkleY = 0; state.lastStepTime = 0;
+        updatePhaseUI();
+      }
+
+      function updatePhaseUI() {
+        const key = state.phaseMode === 'auto' ? state.phaseKey : state.phaseMode;
+        const target = PHASE_TARGETS[key] || PHASE_TARGETS.kurulum;
+        if (byId('phaseNotePill')) byId('phaseNotePill').textContent = (state.phaseMode === 'auto' ? 'Oto · ' : '') + target.name;
+        if (byId('poseSummaryText')) byId('poseSummaryText').textContent = 'Aktif faz: ' + target.name + ' • Çift bacak takibi açık';
+        document.querySelectorAll('.phase-opt').forEach((b) => {
+          const active = b.dataset.phase === state.phaseMode;
+          b.className = active
+            ? 'phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200'
+            : 'phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200';
+        });
+      }
+
+      function updateAutoPhase(leftAnkle, rightAnkle, shoulder, hip, videoTime) {
+        if (state.phaseMode !== 'auto' || !leftAnkle || !rightAnkle || !hip) return;
+        if (videoTime < state.lastStepTime) { resetPhaseTracker(); return; }
+        if (state.baseHipY === null) state.baseHipY = hip.y;
+        if (state.baseHipX === null) state.baseHipX = hip.x;
+
+        let dir = 0;
+        if (shoulder && state.prevShoulderX !== null) {
+          const dx = shoulder.x - state.prevShoulderX;
+          if (Math.abs(dx) > 0.004) dir = dx > 0 ? 1 : -1;
+        }
+        if (shoulder) state.prevShoulderX = shoulder.x;
+        if (!dir && shoulder) dir = shoulder.x >= hip.x ? 1 : -1;
+
+        if (!state.frontFoot && (state.phaseKey === 'kurulum' || state.phaseKey === 'hazir')) {
+          const leftAhead = dir === 1 ? leftAnkle.x > rightAnkle.x : leftAnkle.x < rightAnkle.x;
+          state.frontFoot = leftAhead ? 'left' : 'right';
+          state.activeDriveFoot = leftAhead ? 'right' : 'left';
+        }
+
+        if (state.phaseKey === 'kurulum' && (state.baseHipY - hip.y) > 0.045 && (videoTime - state.lastStepTime) > 0.12) {
+          state.phaseKey = 'hazir'; state.lastStepTime = videoTime; updatePhaseUI(); return;
+        }
+        if (state.phaseKey === 'hazir' && Math.abs(hip.x - state.baseHipX) > 0.055 && (videoTime - state.lastStepTime) > 0.12) {
+          state.phaseKey = 'cikis'; state.lastStepTime = videoTime; updatePhaseUI(); return;
+        }
+        if (!state.activeDriveFoot) return;
+
+        const swingA = state.activeDriveFoot === 'left' ? leftAnkle : rightAnkle;
+        const stanceA = state.activeDriveFoot === 'left' ? rightAnkle : leftAnkle;
+        const passed = dir === 1 ? swingA.x > stanceA.x + 0.015 : swingA.x < stanceA.x - 0.015;
+
+        if (!state.awaitingGroundContact) {
+          if (passed && (videoTime - state.lastStepTime) > 0.16) {
+            state.awaitingGroundContact = true; state.peakAnkleY = swingA.y; state.lastAnkleY = swingA.y;
+          }
+        } else {
+          if (swingA.y > state.peakAnkleY) state.peakAnkleY = swingA.y;
+          const nearGround = swingA.y >= stanceA.y - 0.045;
+          const stopped = swingA.y <= state.lastAnkleY + 0.002 && (state.peakAnkleY - stanceA.y) > -0.05;
+          if (nearGround && stopped && (videoTime - state.lastStepTime) > 0.16) {
+            const idx = PHASE_ORDER.indexOf(state.phaseKey);
+            state.phaseKey = idx >= 2 && idx < PHASE_ORDER.length - 1 ? PHASE_ORDER[idx + 1] : '1';
+            state.lastStepTime = videoTime; state.awaitingGroundContact = false;
+            state.activeDriveFoot = state.activeDriveFoot === 'left' ? 'right' : 'left';
+            state.peakAnkleY = 0; updatePhaseUI();
+          }
+          state.lastAnkleY = swingA.y;
+        }
+      }
+
+      function evaluatePhase(torsoDeg, activeKey) {
+        const t = PHASE_TARGETS[activeKey] || PHASE_TARGETS.kurulum;
+        if (torsoDeg < t.torsoMin) return { color: '#f59e0b', text: t.name + ': Fazla yatık (' + Math.round(torsoDeg) + '°)' };
+        if (torsoDeg > t.torsoMax) return { color: '#ef4444', text: t.name + ': Erken dikelme (' + Math.round(torsoDeg) + '°)' };
+        return { color: '#10b981', text: t.name + ': Uygun (' + Math.round(torsoDeg) + '°)' };
+      }
+
+      // Referans görüntüdeki gibi temiz çizim: gövde hattı + kalça açısı + savrulan bacak açısı
+      function drawReferenceStyleOverlay(canvas, video, lm) {
+        if (!canvas || !video || !lm || lm.length < 29) return;
+        syncCanvasToVideo(canvas, video);
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const r = getVideoRenderRect(canvas, video);
+        const px = (p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h });
+
+        const leftStance = lm[27].y >= lm[28].y;
+        const stSh = leftStance ? lm[11] : lm[12];
+        const stHp = leftStance ? lm[23] : lm[24];
+        const stKn = leftStance ? lm[25] : lm[26];
+
+        const swHp = leftStance ? lm[24] : lm[23];
+        const swKn = leftStance ? lm[26] : lm[25];
+        const swAn = leftStance ? lm[28] : lm[27];
+
+        const s = px(stSh), h = px(stHp), k = px(stKn);
+        const sh = px(swHp), sk = px(swKn), sa = px(swAn);
+
+        const activeKey = state.phaseMode === 'auto' ? state.phaseKey : state.phaseMode;
+        const target = PHASE_TARGETS[activeKey] || PHASE_TARGETS.kurulum;
+        const hipAngle = computeAngleDeg(s, h, k);
+        const swingAngle = computeAngleDeg(sh, sk, sa);
+        const torsoLean = computeTorsoLeanDeg(stSh, stHp);
+        const evalRes = evaluatePhase(torsoLean, activeKey);
+
+        const lw = Math.max(4, Math.round(Math.min(r.w, r.h) * 0.008));
+        const dr = Math.max(6, Math.round(lw * 1.4));
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+        // Gövde & itiş hattı (Omuz -> Kalça -> Diz)
+        ctx.strokeStyle = evalRes.color; ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(h.x, h.y); ctx.lineTo(k.x, k.y); ctx.stroke();
+
+        // Savrulan/öndeki bacak hattı (Kalça -> Diz -> Bilek)
+        const swColor = (swingAngle < target.swingMin || swingAngle > target.swingMax) ? '#f97316' : '#22d3ee';
+        ctx.strokeStyle = swColor; ctx.lineWidth = Math.max(3, lw * 0.85);
+        ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(sk.x, sk.y); ctx.lineTo(sa.x, sa.y); ctx.stroke();
+
+        drawJointDot(ctx, s.x, s.y, '#f8fafc', dr);
+        drawJointDot(ctx, h.x, h.y, evalRes.color, dr * 1.1);
+        drawJointDot(ctx, sk.x, sk.y, swColor, dr * 0.9);
+        drawJointDot(ctx, sa.x, sa.y, swColor, dr * 0.85);
+
+        drawAngleTag(ctx, canvas, h.x, h.y, hipAngle + '° · ' + target.short, evalRes.color);
+        drawAngleTag(ctx, canvas, sk.x, sk.y, swingAngle + '°', swColor);
+
+        const footPill = byId('leadFootPill');
+        if (footPill && state.frontFoot) {
+          footPill.textContent = state.frontFoot === 'right' ? 'Sağ Önde' : 'Sol Önde';
+          footPill.classList.remove('hidden');
+        }
+        const bioPill = byId('bioFeedbackPill');
+        if (bioPill) { bioPill.textContent = evalRes.text; bioPill.classList.remove('hidden'); }
+      }
+
+      function drawManualPoints(canvas, video) {
+        if (!canvas || !video) return;
+        syncCanvasToVideo(canvas, video);
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (!state.manualPoints.length) return;
+        const r = getVideoRenderRect(canvas, video);
+        const pts = state.manualPoints.map((p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h }));
+        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+        pts.forEach((p) => drawJointDot(ctx, p.x, p.y, '#f59e0b', 8));
+        if (pts.length >= 3) {
+          const deg = computeAngleDeg(pts[0], pts[1], pts[2]);
+          drawAngleTag(ctx, canvas, pts[1].x, pts[1].y, deg + '°', '#f59e0b');
+        }
+      }
+
+      async function ensurePose() {
+        if (poseInstance) return poseInstance;
+        if (poseLoading) return null;
+        poseLoading = true;
+        try {
+          if (!window.Pose) {
+            await new Promise((res, rej) => {
+              const s = document.createElement('script');
+              s.src = 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js';
+              s.crossOrigin = 'anonymous'; s.onload = res; s.onerror = rej; document.head.appendChild(s);
+            });
+          }
+          const pose = new window.Pose({ locateFile: (f) => 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/' + f });
+          pose.setOptions({ modelComplexity: 1, smoothLandmarks: true, minDetectionConfidence: 0.45, minTrackingConfidence: 0.45 });
+          pose.onResults((r) => {
+            poseBusy = false;
+            if (!state.poseOverlayEnabled || state.manualMode || !r.poseLandmarks || r.poseLandmarks.length < 29) return;
+            const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
+            const canvas = byId(modalOpen ? 'replayPoseCanvas' : 'livePoseCanvas');
+            const vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
+            if (!canvas || !vid) return;
+            const lm = r.poseLandmarks;
+            const leftStance = lm[27].y >= lm[28].y;
+            updateAutoPhase(lm[27], lm[28], leftStance ? lm[11] : lm[12], leftStance ? lm[23] : lm[24], vid.currentTime || 0);
+            drawReferenceStyleOverlay(canvas, vid, lm);
+          });
+          poseInstance = pose;
+        } catch (_) { poseInstance = null; }
+        finally { poseLoading = false; }
+        return poseInstance;
+      }
+
+      function sendFrameToPose(vid) {
+        if (!poseInstance || !state.poseOverlayEnabled || state.manualMode || poseBusy || !vid || vid.readyState < 2) return;
+        poseBusy = true;
+        poseInstance.send({ image: vid }).catch(() => { poseBusy = false; });
+      }
+
       function syncAnalyzeUI() {
         const on = state.poseOverlayEnabled;
         const menuBtn = byId('togglePoseOverlayBtn');
         const modalBtn = byId('modalAnalyzeToggleBtn');
+        const dot = byId('modalAnalyzeDot');
+        const lbl = byId('modalAnalyzeLabel');
         if (menuBtn) {
           menuBtn.textContent = on ? 'Açık' : 'Kapalı';
           menuBtn.className = on
@@ -498,10 +768,18 @@
         if (modalBtn) {
           modalBtn.setAttribute('aria-pressed', String(on));
           modalBtn.className = on
-            ? 'px-3 py-1.5 rounded-full bg-cyan-500/25 border border-cyan-400 text-cyan-200 text-xs font-black'
-            : 'px-3 py-1.5 rounded-full bg-black/65 border border-white/25 text-slate-300 text-xs font-bold';
+            ? 'px-3.5 py-1.5 rounded-full bg-emerald-950/90 border border-emerald-400 text-emerald-200 text-xs font-black flex items-center gap-1.5'
+            : 'px-3.5 py-1.5 rounded-full bg-black/80 border border-white/25 text-slate-300 text-xs font-extrabold flex items-center gap-1.5';
         }
+        if (dot) dot.className = on ? 'w-2 h-2 rounded-full bg-emerald-400 inline-block' : 'w-2 h-2 rounded-full bg-amber-400 inline-block';
+        if (lbl) lbl.textContent = on ? 'Analiz: Açık' : 'Analiz: Kapalı';
+
         if (!on) {
+          state.manualMode = false;
+          byId('replayPoseCanvas').classList.remove('manual-active');
+          byId('manualHintPill').classList.add('hidden');
+          byId('leadFootPill').classList.add('hidden');
+          byId('bioFeedbackPill').classList.add('hidden');
           ['livePoseCanvas', 'replayPoseCanvas'].forEach((id) => {
             const c = byId(id);
             if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
@@ -509,69 +787,20 @@
         }
       }
 
-      function updatePhaseUI() {
-        const idx = Math.min(6, Math.max(0, state.detectedPhase));
-        const label = PHASE_LABELS[idx] || PHASE_LABELS[0];
-        if (byId('replayPhasePill')) byId('replayPhasePill').textContent = 'Faz: ' + label;
-        if (byId('poseSummaryText')) byId('poseSummaryText').textContent = 'Aktif faz: ' + label + ' • Tekrar ekranından aç/kapa.';
-      }
-
-      async function ensurePose() {
-        if (poseInstance || poseLoading) return poseInstance;
-        poseLoading = true;
-        try {
-          if (!window.Pose) {
-            await new Promise((res, rej) => {
-              const s = document.createElement('script');
-              s.src = 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js';
-              s.onload = res; s.onerror = rej; document.head.appendChild(s);
-            });
-          }
-          const pose = new window.Pose({ locateFile: (f) => 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/' + f });
-          pose.setOptions({ modelComplexity: 1, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-          pose.onResults((r) => {
-            if (!state.poseOverlayEnabled || !r.poseLandmarks || r.poseLandmarks.length < 29) return;
-            const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
-            const canvas = byId(modalOpen ? 'replayPoseCanvas' : 'livePoseCanvas');
-            const vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
-            if (!canvas || !vid) return;
-            const rect = vid.getBoundingClientRect();
-            canvas.width = Math.round(rect.width); canvas.height = Math.round(rect.height);
-            const ctx = canvas.getContext('2d');
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            const lm = r.poseLandmarks, w = canvas.width, h = canvas.height;
-            const hip = { x: ((lm[23].x + lm[24].x) / 2) * w, y: ((lm[23].y + lm[24].y) / 2) * h };
-            const sh = { x: ((lm[11].x + lm[12].x) / 2) * w, y: ((lm[11].y + lm[12].y) / 2) * h };
-            const leftDrive = lm[27].y >= lm[28].y;
-            const dK = leftDrive ? lm[25] : lm[26], dA = leftDrive ? lm[27] : lm[28];
-            const sK = leftDrive ? lm[26] : lm[25], sA = leftDrive ? lm[28] : lm[27];
-
-            const diff = lm[27].x - lm[28].x, now = performance.now() / 1000;
-            if (((state.lastAnkleDiff < 0 && diff >= 0) || (state.lastAnkleDiff > 0 && diff <= 0)) && state.detectedPhase >= 2 && state.detectedPhase < 6 && now - state.lastPhaseTime > 0.18) {
-              state.detectedPhase += 1; state.lastPhaseTime = now; updatePhaseUI();
-            }
-            state.lastAnkleDiff = diff;
-
-            ctx.strokeStyle = '#10b981'; ctx.lineWidth = 3.5; ctx.beginPath();
-            ctx.moveTo(dA.x * w, dA.y * h); ctx.lineTo(dK.x * w, dK.y * h); ctx.lineTo(hip.x, hip.y); ctx.lineTo(sh.x, sh.y); ctx.stroke();
-
-            ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]); ctx.beginPath();
-            ctx.moveTo(hip.x, hip.y); ctx.lineTo(sK.x * w, sK.y * h); ctx.lineTo(sA.x * w, sA.y * h); ctx.stroke(); ctx.setLineDash([]);
-          });
-          poseInstance = pose;
-        } catch (_) { poseInstance = null; }
-        finally { poseLoading = false; }
-        return poseInstance;
-      }
-
-      function openModal(url) {
+      function openModal(url, fileName) {
         const modal = byId('fullscreenReplayModal'), vid = byId('replayVideo');
         if (!modal || !vid) return;
-        state.detectedPhase = 0; state.prevReplayTime = 0; updatePhaseUI();
+        resetPhaseTracker(); state.prevReplayTime = 0; state.manualPoints = []; state.manualMode = false;
         vid.src = url; vid.playbackRate = state.playbackSpeed; vid.currentTime = 0;
+
+        const filePill = byId('replayFilePill');
+        if (filePill) {
+          if (fileName) { filePill.textContent = fileName; filePill.classList.remove('hidden'); }
+          else filePill.classList.add('hidden');
+        }
         const holdPill = byId('replayHoldPill');
         if (holdPill) {
-          if (state.lastHoldDurationSec !== null) {
+          if (!fileName && state.lastHoldDurationSec !== null) {
             holdPill.textContent = 'Bekleme: ' + state.lastHoldDurationSec.toFixed(2) + ' sn';
             holdPill.classList.remove('hidden');
           } else holdPill.classList.add('hidden');
@@ -580,7 +809,7 @@
         syncAnalyzeUI();
         modal.classList.add('is-open');
         vid.play().catch(() => {});
-        if (state.poseOverlayEnabled) ensurePose();
+        if (state.poseOverlayEnabled) ensurePose().then(() => sendFrameToPose(vid));
       }
 
       function closeModal() {
@@ -601,9 +830,8 @@
       }
 
       function startShot() {
-        state.detectedPhase = 2; updatePhaseUI();
-        playExitSound();
-        triggerFlash('flashOverlay', 'flash-active', 300);
+        resetPhaseTracker(); state.phaseKey = 'cikis'; updatePhaseUI();
+        playExitSound(); triggerFlash('flashOverlay', 'flash-active', 300);
 
         let rec = false;
         if (mediaStream && window.MediaRecorder) {
@@ -615,7 +843,7 @@
               if (recordedChunks.length > 0) {
                 if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
                 currentClipUrl = URL.createObjectURL(new Blob(recordedChunks, { type: 'video/webm' }));
-                openModal(currentClipUrl);
+                openModal(currentClipUrl, null);
               }
             };
             mediaRecorder.start(100); rec = true;
@@ -632,9 +860,7 @@
           byId('recordProgressBar').style.width = Math.min(100, (el / total) * 100) + '%';
           byId('recordTimeLeft').textContent = Math.max(0, (total - el) / 1000).toFixed(1);
           const lv = byId('liveVideo');
-          if (poseInstance && state.poseOverlayEnabled && mediaStream && lv && lv.readyState >= 2) {
-            poseInstance.send({ image: lv }).catch(() => {});
-          }
+          if (poseInstance && state.poseOverlayEnabled && mediaStream) sendFrameToPose(lv);
         }, 80);
 
         recStopTimer = setTimeout(() => {
@@ -687,7 +913,7 @@
         }
         try {
           if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
-          mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: state.facingMode, width: { ideal: 720 }, height: { ideal: 1280 } }, audio: false });
+          mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: state.facingMode, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
           const v = byId('liveVideo'); v.srcObject = mediaStream; await v.play().catch(() => {});
           byId('cameraPlaceholder').classList.add('hidden');
           byId('cameraDot').className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
@@ -713,7 +939,7 @@
         if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
         state.lastHoldDurationSec = null;
         currentClipUrl = URL.createObjectURL(f);
-        openModal(currentClipUrl);
+        openModal(currentClipUrl, f.name);
       };
 
       byId('startBtn').onclick = startSeq;
@@ -724,13 +950,63 @@
       byId('modalRepeatBtn').onclick = () => { closeModal(); startSeq(); };
       byId('modalPlayPauseBtn').onclick = () => { const v = byId('replayVideo'); if (v.paused) v.play().catch(() => {}); else v.pause(); };
 
+      byId('framePrevBtn').onclick = () => {
+        const v = byId('replayVideo'); v.pause();
+        v.currentTime = Math.max(0, v.currentTime - 1 / 30);
+        sendFrameToPose(v);
+      };
+      byId('frameNextBtn').onclick = () => {
+        const v = byId('replayVideo'); v.pause();
+        v.currentTime = Math.min(isNaN(v.duration) ? 0 : v.duration, v.currentTime + 1 / 30);
+        sendFrameToPose(v);
+      };
+
       const toggleAnalyze = () => {
         state.poseOverlayEnabled = !state.poseOverlayEnabled;
         syncAnalyzeUI();
-        if (state.poseOverlayEnabled) ensurePose();
+        if (state.poseOverlayEnabled) {
+          const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
+          ensurePose().then(() => sendFrameToPose(byId(modalOpen ? 'replayVideo' : 'liveVideo')));
+        }
       };
       byId('togglePoseOverlayBtn').onclick = toggleAnalyze;
       byId('modalAnalyzeToggleBtn').onclick = toggleAnalyze;
+
+      byId('modalManualBtn').onclick = () => {
+        state.manualMode = !state.manualMode;
+        state.manualPoints = [];
+        if (state.manualMode) {
+          state.poseOverlayEnabled = true;
+          syncAnalyzeUI();
+          byId('replayPoseCanvas').classList.add('manual-active');
+          byId('manualHintPill').classList.remove('hidden');
+          byId('replayPoseCanvas').getContext('2d').clearRect(0, 0, byId('replayPoseCanvas').width, byId('replayPoseCanvas').height);
+        } else {
+          byId('replayPoseCanvas').classList.remove('manual-active');
+          byId('manualHintPill').classList.add('hidden');
+          sendFrameToPose(byId('replayVideo'));
+        }
+      };
+
+      byId('replayPoseCanvas').onclick = (e) => {
+        if (!state.manualMode) return;
+        const c = byId('replayPoseCanvas'), v = byId('replayVideo');
+        const rect = c.getBoundingClientRect(), dpr = c.width / Math.max(1, rect.width);
+        const cx = (e.clientX - rect.left) * dpr, cy = (e.clientY - rect.top) * dpr;
+        const vr = getVideoRenderRect(c, v);
+        const nx = Math.max(0, Math.min(1, (cx - vr.x) / Math.max(1, vr.w)));
+        const ny = Math.max(0, Math.min(1, (cy - vr.y) / Math.max(1, vr.h)));
+        if (state.manualPoints.length >= 3) state.manualPoints = [];
+        state.manualPoints.push({ x: nx, y: ny });
+        drawManualPoints(c, v);
+      };
+
+      document.querySelectorAll('.phase-opt').forEach((b) => b.onclick = () => {
+        state.phaseMode = b.dataset.phase;
+        if (state.phaseMode !== 'auto') state.phaseKey = state.phaseMode;
+        updatePhaseUI();
+        sendFrameToPose(byId('replayVideo'));
+      });
 
       byId('prepInput').oninput = (e) => { state.prepSeconds = Number(e.target.value); byId('prepVal').textContent = state.prepSeconds + ' sn'; };
       byId('recordInput').oninput = (e) => { state.recordSeconds = Number(e.target.value); byId('recordVal').textContent = state.recordSeconds + ' sn'; };
@@ -766,28 +1042,27 @@
         document.querySelectorAll('.speed-opt').forEach((x) => x.className = Number(x.dataset.speed) === state.playbackSpeed
           ? 'speed-opt py-2 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300'
           : 'speed-opt py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
+        document.querySelectorAll('.modal-speed-opt').forEach((x) => x.className = Number(x.dataset.modalSpeed) === state.playbackSpeed
+          ? 'modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-emerald-400 bg-emerald-500/25 text-emerald-300'
+          : 'modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-white/15 bg-white/5 text-slate-300');
       });
 
       const rv = byId('replayVideo');
       if (rv) {
         rv.addEventListener('seeked', () => {
-          if (rv.currentTime < state.prevReplayTime - 0.1 || rv.currentTime < 0.25) {
-            state.detectedPhase = 0; updatePhaseUI();
-          }
+          if (rv.currentTime < state.prevReplayTime - 0.1 || rv.currentTime < 0.25) resetPhaseTracker();
           state.prevReplayTime = rv.currentTime;
-          if (poseInstance && state.poseOverlayEnabled) poseInstance.send({ image: rv }).catch(() => {});
+          sendFrameToPose(rv);
         });
         rv.addEventListener('timeupdate', () => {
-          if (rv.currentTime < state.prevReplayTime - 0.2) {
-            state.detectedPhase = 0; updatePhaseUI();
-          }
+          if (rv.currentTime < state.prevReplayTime - 0.2) resetPhaseTracker();
           state.prevReplayTime = rv.currentTime;
           if (rv.duration > 0) {
             byId('modalScrubber').value = String((rv.currentTime / rv.duration) * 100);
             byId('modalCurrentTime').textContent = rv.currentTime.toFixed(1);
             byId('modalTotalTime').textContent = rv.duration.toFixed(1);
           }
-          if (poseInstance && state.poseOverlayEnabled && !rv.paused) poseInstance.send({ image: rv }).catch(() => {});
+          if (!rv.paused) sendFrameToPose(rv);
         });
         byId('modalScrubber').oninput = (e) => { if (rv.duration > 0) rv.currentTime = (Number(e.target.value) / 100) * rv.duration; };
       }
