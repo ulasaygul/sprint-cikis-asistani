@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.18 • 30.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.19 • 30.12</p>
         </div>
       </div>
 
@@ -278,7 +278,7 @@
     <canvas id="replayPoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-[5]"></canvas>
 
     <div class="pointer-events-none absolute top-0 left-0 right-0 flex items-start justify-between gap-2 p-3 z-10">
-      <div class="flex flex-col items-start gap-1.5 max-w-[60%]">
+      <div class="flex flex-col items-start gap-1.5 max-w-[64%]">
         <div class="flex flex-wrap items-center gap-1.5">
           <span id="replaySpeedPill" class="px-3 py-1 rounded-full bg-black/75 border border-white/15 text-emerald-300 text-xs font-extrabold tabular-nums">1x</span>
           <span id="replayHoldPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-amber-400/40 text-amber-300 text-xs font-extrabold tabular-nums">Bekleme: 2.43 sn</span>
@@ -286,7 +286,8 @@
         </div>
         <span id="replayFilePill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-[11px] font-bold truncate max-w-full">video.mp4</span>
         <span id="leadFootPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-white/15 text-white text-[11px] font-extrabold">Sol Önde</span>
-        <span id="bioFeedbackPill" class="hidden px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/50 text-emerald-200 text-[11px] font-extrabold">Adım 1: Uygun</span>
+        <span id="bioFeedbackPill" class="hidden px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/50 text-emerald-200 text-[11px] font-extrabold leading-snug">Adım 1: Uygun</span>
+        <span id="heelFeedbackPill" class="hidden px-3 py-1 rounded-full bg-black/80 border border-white/20 text-slate-200 text-[11px] font-extrabold leading-snug">Düşük Topuk: ~8 cm</span>
         <span id="manualHintPill" class="hidden px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold">Manuel: Omuz → Kalça → Diz dokun</span>
       </div>
 
@@ -335,14 +336,63 @@
 
   <script>
     (function () {
+      const COLORS = {
+        green: '#10b981',
+        yellow: '#f59e0b',
+        red: '#ef4444'
+      };
+
+      // Her faz için hedef açı aralıkları + toleranslı 3 renk değerlendirme
       const PHASE_TARGETS = {
-        kurulum: { name: 'Kurulum', short: 'KRL', torsoMin: 18, torsoMax: 42, swingMin: 70, swingMax: 115 },
-        hazir: { name: 'Hazır', short: 'HZR', torsoMin: 25, torsoMax: 48, swingMin: 80, swingMax: 115 },
-        cikis: { name: 'Takoz Çıkış', short: 'ÇKŞ', torsoMin: 30, torsoMax: 52, swingMin: 55, swingMax: 95 },
-        '1': { name: 'Adım 1', short: 'A1', torsoMin: 35, torsoMax: 54, swingMin: 50, swingMax: 90 },
-        '2': { name: 'Adım 2', short: 'A2', torsoMin: 45, torsoMax: 62, swingMin: 55, swingMax: 98 },
-        '3': { name: 'Adım 3', short: 'A3', torsoMin: 54, torsoMax: 70, swingMin: 60, swingMax: 105 },
-        '4': { name: 'Adım 4+', short: 'A4+', torsoMin: 62, torsoMax: 82, swingMin: 65, swingMax: 115 }
+        kurulum: {
+          name: 'Kurulum', short: 'KRL',
+          torsoMin: 18, torsoMax: 48, torsoTol: 10,
+          extMin: 0, extIdeal: 0, checkExt: false,
+          armMin: 120, armMax: 180, armTol: 15,
+          checkHeel: false
+        },
+        hazir: {
+          name: 'Hazır', short: 'HZR',
+          torsoMin: 20, torsoMax: 52, torsoTol: 10,
+          extMin: 0, extIdeal: 0, checkExt: false,
+          armMin: 125, armMax: 180, armTol: 15,
+          checkHeel: false
+        },
+        cikis: {
+          name: 'Takoz Çıkış', short: 'ÇKŞ',
+          torsoMin: 30, torsoMax: 56, torsoTol: 9,
+          extMin: 158, extIdeal: 170, checkExt: true,
+          armMin: 65, armMax: 120, armTol: 12,
+          checkHeel: true
+        },
+        '1': {
+          name: 'Adım 1', short: 'A1',
+          torsoMin: 35, torsoMax: 58, torsoTol: 9,
+          extMin: 158, extIdeal: 170, checkExt: true,
+          armMin: 65, armMax: 118, armTol: 12,
+          checkHeel: true
+        },
+        '2': {
+          name: 'Adım 2', short: 'A2',
+          torsoMin: 42, torsoMax: 66, torsoTol: 9,
+          extMin: 155, extIdeal: 168, checkExt: true,
+          armMin: 65, armMax: 118, armTol: 12,
+          checkHeel: true
+        },
+        '3': {
+          name: 'Adım 3', short: 'A3',
+          torsoMin: 50, torsoMax: 74, torsoTol: 10,
+          extMin: 152, extIdeal: 165, checkExt: true,
+          armMin: 65, armMax: 120, armTol: 12,
+          checkHeel: true
+        },
+        '4': {
+          name: 'Adım 4+', short: 'A4+',
+          torsoMin: 58, torsoMax: 84, torsoTol: 10,
+          extMin: 150, extIdeal: 165, checkExt: false,
+          armMin: 65, armMax: 122, armTol: 14,
+          checkHeel: true
+        }
       };
       const PHASE_ORDER = ['kurulum', 'hazir', 'cikis', '1', '2', '3', '4'];
 
@@ -357,7 +407,8 @@
         frontFoot: null, activeDriveFoot: null, awaitingGroundContact: false,
         peakAnkleY: 0, lastAnkleY: 0, lastStepTime: 0, prevReplayTime: 0,
         shotPerfMs: null, trackedHandIdx: null, trackedHandName: null,
-        baselineHand: null, reactionMs: null, reactionPart: null
+        baselineHand: null, reactionMs: null, reactionPart: null,
+        maxHeelCmByPhase: {}
       };
 
       const byId = (id) => document.getElementById(id);
@@ -587,7 +638,7 @@
       function computeTorsoLeanDeg(shoulder, hip) {
         const dx = Math.abs(shoulder.x - hip.x);
         const dy = Math.max(0.0001, Math.abs(hip.y - shoulder.y));
-        return (Math.atan2(dx, dy) * 180) / Math.PI;
+        return Math.round((Math.atan2(dx, dy) * 180) / Math.PI);
       }
 
       function drawJointDot(ctx, x, y, color, r) {
@@ -597,14 +648,14 @@
       }
 
       function drawAngleTag(ctx, canvas, x, y, text, color) {
-        const fs = Math.max(13, Math.round(canvas.width * 0.025));
+        const fs = Math.max(12, Math.round(canvas.width * 0.023));
         ctx.font = '800 ' + fs + 'px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
-        const w = ctx.measureText(text).width + 14, h = fs + 8;
-        const bx = Math.min(canvas.width - w - 6, Math.max(6, x + 12));
+        const w = ctx.measureText(text).width + 12, h = fs + 8;
+        const bx = Math.min(canvas.width - w - 6, Math.max(6, x + 10));
         const by = Math.min(canvas.height - h - 6, Math.max(6, y - h / 2));
         ctx.fillStyle = 'rgba(11, 15, 23, 0.88)'; ctx.strokeStyle = color; ctx.lineWidth = 2;
         ctx.fillRect(bx, by, w, h); ctx.strokeRect(bx, by, w, h);
-        ctx.fillStyle = '#f8fafc'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + 7, by + h / 2);
+        ctx.fillStyle = '#f8fafc'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + 6, by + h / 2);
       }
 
       function resetPhaseTracker() {
@@ -612,6 +663,7 @@
         state.baseHipY = null; state.baseHipX = null; state.prevShoulderX = null;
         state.frontFoot = null; state.activeDriveFoot = null; state.awaitingGroundContact = false;
         state.peakAnkleY = 0; state.lastAnkleY = 0; state.lastStepTime = 0;
+        state.maxHeelCmByPhase = {};
         updatePhaseUI();
       }
 
@@ -648,12 +700,9 @@
         if (!left && !right) return null;
         if (left && !right) return 15;
         if (!left && right) return 16;
-
         const lz = typeof left.z === 'number' ? left.z : 0;
         const rz = typeof right.z === 'number' ? right.z : 0;
-        if (Math.abs(lz - rz) > 0.04) {
-          return lz < rz ? 15 : 16;
-        }
+        if (Math.abs(lz - rz) > 0.04) return lz < rz ? 15 : 16;
         const lv = typeof left.visibility === 'number' ? left.visibility : 0.5;
         const rv = typeof right.visibility === 'number' ? right.visibility : 0.5;
         return lv >= rv ? 15 : 16;
@@ -661,7 +710,6 @@
 
       function measureReactionFromLandmarks(lm) {
         if (!lm || state.reactionMs !== null) return;
-
         if (state.shotPerfMs === null) {
           const idx = pickNearestHandIndex(lm);
           if (idx !== null && lm[idx]) {
@@ -671,7 +719,6 @@
           }
           return;
         }
-
         if (state.trackedHandIdx === null) {
           state.trackedHandIdx = pickNearestHandIndex(lm);
           if (state.trackedHandIdx !== null) {
@@ -680,15 +727,12 @@
         }
         const hand = state.trackedHandIdx !== null ? lm[state.trackedHandIdx] : null;
         if (!hand) return;
-
         if (!state.baselineHand) {
           state.baselineHand = { x: hand.x, y: hand.y };
           return;
         }
-
         const dtMs = performance.now() - state.shotPerfMs;
         if (dtMs < 60 || dtMs > 1500) return;
-
         const dist = Math.hypot(hand.x - state.baselineHand.x, hand.y - state.baselineHand.y);
         if (dist > 0.01) {
           state.reactionMs = Math.round(dtMs);
@@ -748,11 +792,49 @@
         }
       }
 
-      function evaluatePhase(torsoDeg, activeKey) {
-        const t = PHASE_TARGETS[activeKey] || PHASE_TARGETS.kurulum;
-        if (torsoDeg < t.torsoMin) return { color: '#f59e0b', text: t.name + ': Fazla yatık (' + Math.round(torsoDeg) + '°)' };
-        if (torsoDeg > t.torsoMax) return { color: '#ef4444', text: t.name + ': Erken dikelme (' + Math.round(torsoDeg) + '°)' };
-        return { color: '#10b981', text: t.name + ': Uygun (' + Math.round(torsoDeg) + '°)' };
+      // 3 renkli tolerans değerlendirme: yeşil / sarı / kırmızı
+      function rateTorso(torsoDeg, t) {
+        if (torsoDeg >= t.torsoMin && torsoDeg <= t.torsoMax) {
+          return { color: COLORS.green, level: 'green', msg: 'Gövde açısı uygun (' + torsoDeg + '°)' };
+        }
+        if (torsoDeg > t.torsoMax && torsoDeg <= t.torsoMax + t.torsoTol) {
+          return { color: COLORS.yellow, level: 'yellow', msg: 'Hafif dikelme (' + torsoDeg + '°)' };
+        }
+        if (torsoDeg < t.torsoMin && torsoDeg >= t.torsoMin - t.torsoTol) {
+          return { color: COLORS.yellow, level: 'yellow', msg: 'Biraz yatık (' + torsoDeg + '°)' };
+        }
+        return {
+          color: COLORS.red,
+          level: 'red',
+          msg: torsoDeg > t.torsoMax ? 'Erken kalkma (' + torsoDeg + '°)' : 'Aşırı yatık (' + torsoDeg + '°)'
+        };
+      }
+
+      function rateTripleExtension(extDeg, t) {
+        if (!t.checkExt) return { color: COLORS.green, level: 'green', ok: true, msg: '' };
+        if (extDeg >= t.extIdeal) return { color: COLORS.green, level: 'green', ok: true, msg: 'Triple ext OK (' + extDeg + '°)' };
+        if (extDeg >= t.extMin) return { color: COLORS.yellow, level: 'yellow', ok: true, msg: 'Triple ext yakın (' + extDeg + '°)' };
+        return { color: COLORS.red, level: 'red', ok: false, msg: 'İtme bacağı eksik (' + extDeg + '°)' };
+      }
+
+      function rateArm(elbowDeg, t) {
+        if (elbowDeg >= t.armMin && elbowDeg <= t.armMax) return COLORS.green;
+        if (elbowDeg >= t.armMin - t.armTol && elbowDeg <= t.armMax + t.armTol) return COLORS.yellow;
+        return COLORS.red;
+      }
+
+      // Düşük topuk tahmini: atletin kaval uzunluğunu ~42 cm referans alır
+      function estimateHeelCm(stanceAnkle, swingAnkle, stanceKnee) {
+        const shinPx = Math.max(0.06, Math.hypot(stanceKnee.x - stanceAnkle.x, stanceKnee.y - stanceAnkle.y));
+        const liftNorm = Math.max(0, stanceAnkle.y - swingAnkle.y);
+        return Math.round((liftNorm / shinPx) * 42);
+      }
+
+      function rateHeel(cm) {
+        if (cm <= 10) return { color: COLORS.green, level: 'green', msg: 'Düşük topuk OK (~' + cm + ' cm)' };
+        if (cm <= 15) return { color: COLORS.yellow, level: 'yellow', msg: 'Topuk sınırda (~' + cm + ' cm)' };
+        if (cm <= 20) return { color: COLORS.yellow, level: 'yellow', msg: 'Topuk biraz yüksek (~' + cm + ' cm)' };
+        return { color: COLORS.red, level: 'red', msg: 'Topuk çok yüksek (~' + cm + ' cm)' };
       }
 
       function drawReferenceStyleOverlay(canvas, video, lm) {
@@ -767,46 +849,121 @@
         const stSh = leftStance ? lm[11] : lm[12];
         const stHp = leftStance ? lm[23] : lm[24];
         const stKn = leftStance ? lm[25] : lm[26];
+        const stAn = leftStance ? lm[27] : lm[28];
+
         const swHp = leftStance ? lm[24] : lm[23];
         const swKn = leftStance ? lm[26] : lm[25];
         const swAn = leftStance ? lm[28] : lm[27];
 
-        const s = px(stSh), h = px(stHp), k = px(stKn);
+        const lSh = px(lm[11]), lEl = px(lm[13]), lWr = px(lm[15]);
+        const rSh = px(lm[12]), rEl = px(lm[14]), rWr = px(lm[16]);
+
+        const s = px(stSh), h = px(stHp), k = px(stKn), a = px(stAn);
         const sh = px(swHp), sk = px(swKn), sa = px(swAn);
 
         const activeKey = state.phaseMode === 'auto' ? state.phaseKey : state.phaseMode;
         const target = PHASE_TARGETS[activeKey] || PHASE_TARGETS.kurulum;
-        const hipAngle = computeAngleDeg(s, h, k);
-        const swingAngle = computeAngleDeg(sh, sk, sa);
+
         const torsoLean = computeTorsoLeanDeg(stSh, stHp);
-        const evalRes = evaluatePhase(torsoLean, activeKey);
+        const extAngle = computeAngleDeg(h, k, a);
+        const swingKneeAngle = computeAngleDeg(sh, sk, sa);
+        const lArmAngle = computeAngleDeg(lSh, lEl, lWr);
+        const rArmAngle = computeAngleDeg(rSh, rEl, rWr);
 
-        const lw = Math.max(4, Math.round(Math.min(r.w, r.h) * 0.008));
-        const dr = Math.max(6, Math.round(lw * 1.4));
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        const torsoRes = rateTorso(torsoLean, target);
+        const extRes = rateTripleExtension(extAngle, target);
+        const lArmColor = rateArm(lArmAngle, target);
+        const rArmColor = rateArm(rArmAngle, target);
 
-        ctx.strokeStyle = evalRes.color; ctx.lineWidth = lw;
-        ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(h.x, h.y); ctx.lineTo(k.x, k.y); ctx.stroke();
+        // Tüm çizgiler eşit kalınlıkta
+        const lw = Math.max(4, Math.round(Math.min(r.w, r.h) * 0.007));
+        const dr = Math.max(5, Math.round(lw * 1.15));
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = lw;
 
-        const swColor = (swingAngle < target.swingMin || swingAngle > target.swingMax) ? '#f97316' : '#22d3ee';
-        ctx.strokeStyle = swColor; ctx.lineWidth = Math.max(3, lw * 0.85);
+        // Gövde çizgisi (omuz -> kalça)
+        ctx.strokeStyle = torsoRes.color;
+        ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(h.x, h.y); ctx.stroke();
+
+        // İtme bacağı (kalça -> diz -> ayak bileği): triple extension
+        ctx.strokeStyle = extRes.color;
+        ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(k.x, k.y); ctx.lineTo(a.x, a.y); ctx.stroke();
+
+        // Salınım bacağı (kalça -> diz -> ayak bileği)
+        const heelCm = estimateHeelCm(stAn, swAn, stKn);
+        const heelRes = target.checkHeel ? rateHeel(heelCm) : { color: COLORS.green, level: 'green', msg: '' };
+        ctx.strokeStyle = heelRes.color;
         ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(sk.x, sk.y); ctx.lineTo(sa.x, sa.y); ctx.stroke();
 
-        drawJointDot(ctx, s.x, s.y, '#f8fafc', dr);
-        drawJointDot(ctx, h.x, h.y, evalRes.color, dr * 1.1);
-        drawJointDot(ctx, sk.x, sk.y, swColor, dr * 0.9);
-        drawJointDot(ctx, sa.x, sa.y, swColor, dr * 0.85);
+        // Sol ve Sağ kol savrulması
+        ctx.strokeStyle = lArmColor;
+        ctx.beginPath(); ctx.moveTo(lSh.x, lSh.y); ctx.lineTo(lEl.x, lEl.y); ctx.lineTo(lWr.x, lWr.y); ctx.stroke();
 
-        drawAngleTag(ctx, canvas, h.x, h.y, hipAngle + '° · ' + target.short, evalRes.color);
-        drawAngleTag(ctx, canvas, sk.x, sk.y, swingAngle + '°', swColor);
+        ctx.strokeStyle = rArmColor;
+        ctx.beginPath(); ctx.moveTo(rSh.x, rSh.y); ctx.lineTo(rEl.x, rEl.y); ctx.lineTo(rWr.x, rWr.y); ctx.stroke();
+
+        // Eklem noktaları
+        drawJointDot(ctx, s.x, s.y, '#f8fafc', dr);
+        drawJointDot(ctx, h.x, h.y, torsoRes.color, dr);
+        drawJointDot(ctx, k.x, k.y, extRes.color, dr);
+        drawJointDot(ctx, a.x, a.y, extRes.color, dr);
+        drawJointDot(ctx, sk.x, sk.y, heelRes.color, dr);
+        drawJointDot(ctx, sa.x, sa.y, heelRes.color, dr);
+        drawJointDot(ctx, lEl.x, lEl.y, lArmColor, dr);
+        drawJointDot(ctx, rEl.x, rEl.y, rArmColor, dr);
+
+        // Etiketler
+        drawAngleTag(ctx, canvas, h.x, h.y, 'Gövde ' + torsoLean + '°', torsoRes.color);
+        if (target.checkExt) {
+          drawAngleTag(ctx, canvas, k.x, k.y, 'Ext ' + extAngle + '°', extRes.color);
+        } else {
+          drawAngleTag(ctx, canvas, sk.x, sk.y, swingKneeAngle + '°', heelRes.color);
+        }
+
+        // Birleşik geri bildirim (triple extension ok ama gövde dik gibi)
+        const bioPill = byId('bioFeedbackPill');
+        if (bioPill) {
+          let fbText = target.name + ': ';
+          let fbColor = COLORS.green;
+          if (target.checkExt && extRes.ok && torsoRes.level === 'red') {
+            fbText += 'Triple ext OK ama gövde açısı hatalı (' + torsoLean + '°)';
+            fbColor = COLORS.red;
+          } else if (torsoRes.level === 'red' || extRes.level === 'red') {
+            fbText += [torsoRes.level === 'red' ? torsoRes.msg : '', extRes.level === 'red' ? extRes.msg : ''].filter(Boolean).join(' · ');
+            fbColor = COLORS.red;
+          } else if (torsoRes.level === 'yellow' || extRes.level === 'yellow') {
+            fbText += [torsoRes.level === 'yellow' ? torsoRes.msg : '', extRes.level === 'yellow' ? extRes.msg : ''].filter(Boolean).join(' · ');
+            fbColor = COLORS.yellow;
+          } else {
+            fbText += 'Uygun (' + torsoLean + '°)';
+          }
+          bioPill.textContent = fbText;
+          bioPill.style.borderColor = fbColor;
+          bioPill.classList.remove('hidden');
+        }
+
+        // Düşük topuk rozeti + faz içi en yüksek değer takibi
+        const heelPill = byId('heelFeedbackPill');
+        if (heelPill && target.checkHeel) {
+          const prevMax = state.maxHeelCmByPhase[activeKey] || 0;
+          if (heelCm > prevMax) state.maxHeelCmByPhase[activeKey] = heelCm;
+          const shownCm = state.maxHeelCmByPhase[activeKey];
+          const shownRes = rateHeel(shownCm);
+          heelPill.textContent = shownCm > 20
+            ? target.name + ': Arkadan gelen ayak yüksek (~' + shownCm + ' cm) — yere yakın çek'
+            : shownRes.msg;
+          heelPill.style.borderColor = shownRes.color;
+          heelPill.classList.remove('hidden');
+        } else if (heelPill) {
+          heelPill.classList.add('hidden');
+        }
 
         const footPill = byId('leadFootPill');
         if (footPill && state.frontFoot) {
           footPill.textContent = state.frontFoot === 'right' ? 'Sağ Önde' : 'Sol Önde';
           footPill.classList.remove('hidden');
         }
-        const bioPill = byId('bioFeedbackPill');
-        if (bioPill) { bioPill.textContent = evalRes.text; bioPill.classList.remove('hidden'); }
       }
 
       function drawManualPoints(canvas, video) {
@@ -817,13 +974,13 @@
         if (!state.manualPoints.length) return;
         const r = getVideoRenderRect(canvas, video);
         const pts = state.manualPoints.map((p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h }));
-        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+        ctx.strokeStyle = COLORS.yellow; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
         ctx.stroke();
-        pts.forEach((p) => drawJointDot(ctx, p.x, p.y, '#f59e0b', 8));
+        pts.forEach((p) => drawJointDot(ctx, p.x, p.y, COLORS.yellow, 8));
         if (pts.length >= 3) {
           const deg = computeAngleDeg(pts[0], pts[1], pts[2]);
-          drawAngleTag(ctx, canvas, pts[1].x, pts[1].y, deg + '°', '#f59e0b');
+          drawAngleTag(ctx, canvas, pts[1].x, pts[1].y, deg + '°', COLORS.yellow);
         }
       }
 
@@ -929,6 +1086,7 @@
           byId('manualHintPill').classList.add('hidden');
           byId('leadFootPill').classList.add('hidden');
           byId('bioFeedbackPill').classList.add('hidden');
+          byId('heelFeedbackPill').classList.add('hidden');
           ['livePoseCanvas', 'replayPoseCanvas'].forEach((id) => {
             const c = byId(id); if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
           });
@@ -1089,9 +1247,7 @@
             const mainBack = backCams.find(
               (d) => !/ultra|wide angle|macro|tele|dual|triple/i.test(d.label || '')
             ) || backCams[0];
-            if (mainBack && mainBack.deviceId) {
-              selectedDeviceId = mainBack.deviceId;
-            }
+            if (mainBack && mainBack.deviceId) selectedDeviceId = mainBack.deviceId;
           } catch (_) {}
         }
 
@@ -1101,11 +1257,8 @@
           frameRate: isIOS ? { ideal: 60, max: 60 } : { ideal: 120, max: 120 }
         };
 
-        if (selectedDeviceId) {
-          videoConstraints.deviceId = { exact: selectedDeviceId };
-        } else {
-          videoConstraints.facingMode = { ideal: state.facingMode };
-        }
+        if (selectedDeviceId) videoConstraints.deviceId = { exact: selectedDeviceId };
+        else videoConstraints.facingMode = { ideal: state.facingMode };
 
         let stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
         const track = stream.getVideoTracks && stream.getVideoTracks()[0];
@@ -1113,22 +1266,15 @@
         if (track && typeof track.getCapabilities === 'function') {
           const caps = track.getCapabilities();
           const advanced = {};
-
           if (!isIOS) {
             const maxCap = Math.round((caps && caps.frameRate && caps.frameRate.max) || 0);
-            if (maxCap >= 60) {
-              advanced.frameRate = { ideal: maxCap, max: maxCap };
-            }
+            if (maxCap >= 60) advanced.frameRate = { ideal: maxCap, max: maxCap };
           }
-
           if (caps && Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
             advanced.focusMode = 'continuous';
           }
-
           if (Object.keys(advanced).length > 0) {
-            try {
-              await track.applyConstraints(advanced);
-            } catch (_) {}
+            try { await track.applyConstraints(advanced); } catch (_) {}
           }
         }
 
