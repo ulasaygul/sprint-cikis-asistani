@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.36 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.37 • 31.12</p>
         </div>
       </div>
 
@@ -298,7 +298,7 @@
           <span id="replayReactionPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-xs font-extrabold tabular-nums">Reaksiyon: ~0 ms</span>
         </div>
         <span id="replayFilePill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-[11px] font-bold truncate max-w-full">video.mp4</span>
-        <span id="freezePill" class="hidden px-3 py-1 rounded-full bg-black/85 border border-emerald-400/60 text-white text-xs font-black tabular-nums">A1 TRIPLE EXT · 2.0s</span>
+        <span id="freezePill" class="hidden px-3 py-1 rounded-full bg-black/85 border border-emerald-400/60 text-white text-xs font-black tabular-nums">1. ADIM TRIPLE EXT · 2.0s</span>
         <span id="manualHintPill" class="hidden px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold">Manuel: Omuz → Kalça → Diz dokun</span>
       </div>
 
@@ -318,9 +318,9 @@
 
     <div class="pointer-events-none absolute bottom-0 left-0 right-0 p-3 z-10 flex flex-col gap-2">
       <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/80 border border-white/15 rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-center gap-1.5">
-        <button type="button" data-phase="auto" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200">Oto (1. Adım + Diz-Bilek)</button>
+        <button type="button" data-phase="auto" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200">Oto (1. Adım)</button>
         <button type="button" data-phase="1" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 1 (2sn)</button>
-        <span id="phaseNotePill" class="text-[10px] font-bold text-slate-300 px-1.5">180° Ext · 45° Gövde · Yön Oto</span>
+        <span id="phaseNotePill" class="text-[10px] font-bold text-slate-300 px-1.5">180° Ext · 45° Gövde</span>
       </div>
 
       <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/80 border border-white/15 rounded-2xl px-3 py-2 flex items-center gap-2">
@@ -352,15 +352,12 @@
       const TARGET_GROUND_DEG = 45;
       const FREEZE_DURATION_SEC = 2.0;
 
-      const KNEE_ANKLE_PARALLEL_DEG = 16;
-      const KNEE_ANKLE_MIN_DROP_RATIO = 0.28;
-
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
         soundType: 'gunshot', setCommandMode: 'hazir',
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
-        rollMode: 'auto', // 'auto' | 0 | 90 | -90
+        rollMode: 'auto',
         gyroRollDeg: 0,
         lockedRollDeg: null,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
@@ -370,23 +367,14 @@
         step1PeakTime: 0,
         step1PeakLandmarks: null,
         step1DropCount: 0,
-        focusFoot: null,
-        feet: {
-          left:  { locked: false, active: false, overStreak: 0, peakDeg: 180, peakPt: null, peakKneePt: null, peakTime: 0 },
-          right: { locked: false, active: false, overStreak: 0, peakDeg: 180, peakPt: null, peakKneePt: null, peakTime: 0 }
-        },
-        alertCounter: 0,
-        highLiftAlerts: [],
         seekingToPeak: false,
         prevReplayTime: 0,
         shotPerfMs: null, trackedHandIdx: null, trackedHandName: null,
         baselineHand: null, reactionMs: null, reactionPart: null,
         freezeActive: false,
-        freezeType: null,
         freezeLabel: '',
         freezeUntilMs: 0,
-        freezeLandmarks: null,
-        freezeLiftAlert: null
+        freezeLandmarks: null
       };
 
       const byId = (id) => document.getElementById(id);
@@ -437,7 +425,6 @@
           if (state.rollMode !== 'auto' || state.lockedRollDeg !== null) return;
           const beta = typeof e.beta === 'number' ? e.beta : 0;
           const gamma = typeof e.gamma === 'number' ? e.gamma : 0;
-          // Telefon yan yatırıldığında gamma ~ ±65-90° aralığına kayar
           if (Math.abs(gamma) > 55 && Math.abs(beta) < 55) {
             state.gyroRollDeg = gamma > 0 ? 90 : -90;
           } else {
@@ -447,17 +434,12 @@
         });
       }
 
-      // (x, y) noktalarını sahne yönüne göre gerçek dünya (dik/yer) uzayına çevir
       function rotatePtToScene(pt, rollDeg) {
         if (!pt || !rollDeg) return pt;
         const x = pt.x - 0.5;
         const y = pt.y - 0.5;
-        if (rollDeg === 90) {
-          return { x: y + 0.5, y: -x + 0.5, z: pt.z, visibility: pt.visibility };
-        }
-        if (rollDeg === -90) {
-          return { x: -y + 0.5, y: x + 0.5, z: pt.z, visibility: pt.visibility };
-        }
+        if (rollDeg === 90) return { x: y + 0.5, y: -x + 0.5, z: pt.z, visibility: pt.visibility };
+        if (rollDeg === -90) return { x: -y + 0.5, y: x + 0.5, z: pt.z, visibility: pt.visibility };
         return pt;
       }
 
@@ -704,11 +686,9 @@
       function clearFreeze() {
         clearTimeout(freezeTimer); freezeTimer = null;
         state.freezeActive = false;
-        state.freezeType = null;
         state.freezeLabel = '';
         state.freezeUntilMs = 0;
         state.freezeLandmarks = null;
-        state.freezeLiftAlert = null;
         state.seekingToPeak = false;
         const pill = byId('freezePill');
         if (pill) pill.classList.add('hidden');
@@ -716,16 +696,14 @@
         if (c && !state.manualMode) c.getContext('2d').clearRect(0, 0, c.width, c.height);
       }
 
-      function triggerFreeze(type, label, peakTime, payload) {
+      function triggerFreeze(label, peakTime, payload) {
         const vid = byId('replayVideo');
         if (!vid) return;
         clearFreeze();
         state.freezeActive = true;
-        state.freezeType = type;
         state.freezeLabel = label;
         state.freezeUntilMs = performance.now() + FREEZE_DURATION_SEC * 1000;
-        if (type === 'ext') state.freezeLandmarks = payload || lastLandmarks;
-        else state.freezeLiftAlert = payload || null;
+        state.freezeLandmarks = payload || lastLandmarks;
         vid.pause();
 
         const pill = byId('freezePill');
@@ -736,8 +714,7 @@
 
         const drawNow = () => {
           const canvas = byId('replayPoseCanvas');
-          if (type === 'ext' && state.freezeLandmarks) drawStep1Overlay(canvas, vid, state.freezeLandmarks);
-          else if (type === 'lift' && state.freezeLiftAlert) drawLiftOverlay(canvas, vid, state.freezeLiftAlert);
+          if (state.freezeLandmarks) drawStep1Overlay(canvas, vid, state.freezeLandmarks);
         };
 
         if (typeof peakTime === 'number' && !isNaN(peakTime) && Math.abs((vid.currentTime || 0) - peakTime) > 0.015) {
@@ -771,21 +748,15 @@
         state.step1PeakTime = 0;
         state.step1PeakLandmarks = null;
         state.step1DropCount = 0;
-        state.focusFoot = null;
-        state.feet.left = { locked: false, active: false, overStreak: 0, peakDeg: 180, peakPt: null, peakKneePt: null, peakTime: 0 };
-        state.feet.right = { locked: false, active: false, overStreak: 0, peakDeg: 180, peakPt: null, peakKneePt: null, peakTime: 0 };
-        state.alertCounter = 0;
-        state.highLiftAlerts = [];
         updatePhaseUI();
       }
 
       function updatePhaseUI() {
         const deg = getActiveRollDeg();
         if (byId('phaseNotePill')) {
-          const focusTxt = state.focusFoot ? (state.focusFoot === 'left' ? 'Odak: Sol' : 'Odak: Sağ') : 'Odak: İki Ayak';
-          byId('phaseNotePill').textContent = state.highLiftAlerts.length
-            ? focusTxt + ' · ' + state.highLiftAlerts.slice(-2).map((a) => a.footLabel + ' ' + a.deg + '°').join(', ')
-            : '180° Ext · Yön ' + deg + '° · ' + focusTxt;
+          byId('phaseNotePill').textContent = state.step1Captured
+            ? '1. Adım Yakalandı · Yön ' + deg + '°'
+            : '180° Ext · 45° Gövde · Yön ' + deg + '°';
         }
         document.querySelectorAll('.phase-opt').forEach((b) => {
           const active = b.dataset.phase === state.phaseMode;
@@ -841,148 +812,39 @@
         }
       }
 
-      function trackAlternatingKneeAnkleLevel(rawLm, videoTime) {
-        const lm = toSceneLandmarks(rawLm);
-        if (!lm || lm.length < 29 || state.freezeActive) return;
-
-        const entries = [
-          { key: 'left',  label: 'SOL', knee: lm[25], ankle: lm[27], rawKnee: rawLm[25], rawAnkle: rawLm[27] },
-          { key: 'right', label: 'SAĞ', knee: lm[26], ankle: lm[28], rawKnee: rawLm[26], rawAnkle: rawLm[28] }
-        ];
-
-        for (const e of entries) {
-          const f = state.feet[e.key];
-          const kVis = e.knee && typeof e.knee.visibility === 'number' ? e.knee.visibility : 0;
-          const aVis = e.ankle && typeof e.ankle.visibility === 'number' ? e.ankle.visibility : 0;
-          if (!e.knee || !e.ankle || kVis < 0.45 || aVis < 0.45) {
-            f.overStreak = 0;
-            continue;
-          }
-          if (e.ankle.x < 0.06 || e.ankle.x > 0.94 || e.knee.x < 0.06 || e.knee.x > 0.94) {
-            f.overStreak = 0;
-            continue;
-          }
-
-          const dx = Math.max(0.0001, Math.abs(e.knee.x - e.ankle.x));
-          const dy = Math.abs(e.ankle.y - e.knee.y);
-          const segLen = Math.max(0.0001, Math.hypot(dx, dy));
-
-          const levelDeg = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
-          const dropRatio = (e.ankle.y - e.knee.y) / segLen;
-
-          if (dropRatio >= 0.62 && levelDeg >= 38) {
-            f.locked = false;
-            f.active = false;
-            f.overStreak = 0;
-            f.peakDeg = 180;
-            f.peakPt = null;
-            f.peakKneePt = null;
-            continue;
-          }
-
-          if (state.focusFoot && state.focusFoot !== e.key && f.locked) continue;
-
-          const overLevel = (levelDeg <= KNEE_ANKLE_PARALLEL_DEG) || (dropRatio < KNEE_ANKLE_MIN_DROP_RATIO);
-
-          if (overLevel && !f.locked) {
-            f.overStreak += 1;
-            if (!f.active || levelDeg < f.peakDeg) {
-              f.active = true;
-              f.peakDeg = levelDeg;
-              f.peakPt = { x: e.rawAnkle.x, y: e.rawAnkle.y };
-              f.peakKneePt = { x: e.rawKnee.x, y: e.rawKnee.y };
-              f.peakTime = videoTime;
-            }
-
-            if (f.overStreak >= 2 && f.peakPt && f.peakKneePt) {
-              const otherKey = e.key === 'left' ? 'right' : 'left';
-              f.locked = true;
-              f.active = false;
-              f.overStreak = 0;
-              state.feet[otherKey].locked = false;
-              state.focusFoot = otherKey;
-              state.alertCounter += 1;
-
-              const alertObj = {
-                id: state.alertCounter,
-                foot: e.key,
-                footLabel: e.label,
-                ankle: f.peakPt,
-                knee: f.peakKneePt,
-                deg: f.peakDeg
-              };
-              state.highLiftAlerts.push(alertObj);
-              updatePhaseUI();
-              triggerFreeze('lift', e.label + ' DİZ-BİLEK ' + alertObj.deg + '°', f.peakTime, alertObj);
-              return;
-            }
-          } else {
-            f.overStreak = 0;
-          }
-        }
-      }
-
       function detectStep1TripleExtension(rawLm, videoTime) {
         const lm = toSceneLandmarks(rawLm);
         if (!state.poseOverlayEnabled || state.seekingToPeak || !lm || lm.length < 29) return;
-        if (videoTime < 0.15) return;
+        if (videoTime < 0.15 || state.step1Captured || state.phaseMode !== 'auto') return;
 
-        if (!state.step1Captured && state.phaseMode === 'auto') {
-          const trailingLeft = lm[27].x <= lm[28].x;
-          const sh = trailingLeft ? lm[11] : lm[12];
-          const hp = trailingLeft ? lm[23] : lm[24];
-          const kn = trailingLeft ? lm[25] : lm[26];
-          const an = trailingLeft ? lm[27] : lm[28];
-          if (sh && hp && kn && an) {
-            const tripleExtDeg = computeAngleDeg(sh, hp, kn);
-            const kneeExtDeg = computeAngleDeg(hp, kn, an);
-            const score = tripleExtDeg * 0.7 + kneeExtDeg * 0.3;
+        const trailingLeft = lm[27].x <= lm[28].x;
+        const sh = trailingLeft ? lm[11] : lm[12];
+        const hp = trailingLeft ? lm[23] : lm[24];
+        const kn = trailingLeft ? lm[25] : lm[26];
+        const an = trailingLeft ? lm[27] : lm[28];
+        if (!sh || !hp || !kn || !an) return;
 
-            if (tripleExtDeg >= 145) {
-              if (score >= state.step1PeakScore - 0.5) {
-                if (score > state.step1PeakScore) {
-                  state.step1PeakScore = score;
-                  state.step1PeakTime = videoTime;
-                  state.step1PeakLandmarks = rawLm.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility }));
-                }
-                state.step1DropCount = 0;
-              } else if ((state.step1PeakScore - score) >= 3.0) {
-                state.step1DropCount += 1;
-                if (state.step1DropCount >= 2) {
-                  state.step1Captured = true;
-                  updatePhaseUI();
-                  triggerFreeze('ext', '1. ADIM TRIPLE EXT', state.step1PeakTime, state.step1PeakLandmarks);
-                  return;
-                }
-              }
+        const tripleExtDeg = computeAngleDeg(sh, hp, kn);
+        const kneeExtDeg = computeAngleDeg(hp, kn, an);
+        const score = tripleExtDeg * 0.7 + kneeExtDeg * 0.3;
+
+        if (tripleExtDeg >= 145) {
+          if (score >= state.step1PeakScore - 0.5) {
+            if (score > state.step1PeakScore) {
+              state.step1PeakScore = score;
+              state.step1PeakTime = videoTime;
+              state.step1PeakLandmarks = rawLm.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility }));
+            }
+            state.step1DropCount = 0;
+          } else if ((state.step1PeakScore - score) >= 3.0) {
+            state.step1DropCount += 1;
+            if (state.step1DropCount >= 2) {
+              state.step1Captured = true;
+              updatePhaseUI();
+              triggerFreeze('1. ADIM TRIPLE EXT', state.step1PeakTime, state.step1PeakLandmarks);
             }
           }
         }
-
-        if (state.step1Captured) {
-          trackAlternatingKneeAnkleLevel(rawLm, videoTime);
-        }
-      }
-
-      function drawLiftOverlay(canvas, video, alertObj) {
-        if (!canvas || !video || !alertObj) return;
-        syncCanvasToVideo(canvas, video);
-        const ctx = canvas.getContext('2d');
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        const r = getVideoRenderRect(canvas, video);
-        const k = { x: r.x + alertObj.knee.x * r.w, y: r.y + alertObj.knee.y * r.h };
-        const a = { x: r.x + alertObj.ankle.x * r.w, y: r.y + alertObj.ankle.y * r.h };
-
-        ctx.save();
-        ctx.setLineDash([7, 5]);
-        ctx.strokeStyle = COLORS.red;
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(a.x, a.y); ctx.stroke();
-        ctx.restore();
-
-        drawJointDot(ctx, k.x, k.y, COLORS.yellow, 8);
-        drawJointDot(ctx, a.x, a.y, COLORS.red, 10);
-        drawAngleTag(ctx, canvas, a.x, a.y, alertObj.footLabel + ' ' + alertObj.deg + '°', COLORS.red);
       }
 
       function drawStep1Overlay(canvas, video, rawLm) {
@@ -1094,10 +956,7 @@
             const rem = Math.max(0, (state.freezeUntilMs - nowMs) / 1000);
             const pill = byId('freezePill');
             if (pill) pill.textContent = state.freezeLabel + ' · ' + rem.toFixed(1) + 's';
-            if (canvas && vid) {
-              if (state.freezeType === 'ext' && state.freezeLandmarks) drawStep1Overlay(canvas, vid, state.freezeLandmarks);
-              else if (state.freezeType === 'lift' && state.freezeLiftAlert) drawLiftOverlay(canvas, vid, state.freezeLiftAlert);
-            }
+            if (canvas && vid && state.freezeLandmarks) drawStep1Overlay(canvas, vid, state.freezeLandmarks);
             rafId = requestAnimationFrame(tick);
             return;
           }
@@ -1413,7 +1272,7 @@
         if (state.phaseMode === '1' && state.poseOverlayEnabled) {
           const lm = state.step1PeakLandmarks || lastLandmarks;
           const t = state.step1PeakTime || null;
-          triggerFreeze('ext', '1. ADIM TRIPLE EXT', t, lm);
+          triggerFreeze('1. ADIM TRIPLE EXT', t, lm);
         } else {
           clearFreeze();
         }
