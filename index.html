@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.22 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.23 • 31.12</p>
         </div>
       </div>
 
@@ -308,9 +308,6 @@
         <button type="button" data-phase="auto" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200">Oto (HZR+A1)</button>
         <button type="button" data-phase="hazir" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Hazır</button>
         <button type="button" data-phase="1" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 1</button>
-        <button type="button" data-phase="2" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 2</button>
-        <button type="button" data-phase="3" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 3</button>
-        <button type="button" data-phase="4" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 4+</button>
         <span id="phaseNotePill" class="text-[10px] font-bold text-slate-300 px-1.5">Oto · Hazır+A1</span>
       </div>
 
@@ -336,14 +333,11 @@
     (function () {
       const COLORS = { green: '#10b981', yellow: '#f59e0b', red: '#ef4444' };
 
-      // Sadece Hazır (1.0s) ve Adım 1 triple extension + kol duruşu (2.0s) otomatik duraklar
+      // Yalnızca Hazır (kalça kaldırma) ve Adım 1 (triple extension + kol duruşu)
       const PHASE_TARGETS = {
         kurulum: { name: 'Kurulum', short: 'KRL', torsoMin: 18, torsoMax: 48, torsoTol: 9, extMin: 0, extIdeal: 0, checkExt: false, armMin: 120, armMax: 180, armTol: 15, freezeSec: 0 },
         hazir:   { name: 'Hazır',   short: 'HZR', torsoMin: 20, torsoMax: 52, torsoTol: 9, extMin: 0, extIdeal: 0, checkExt: false, armMin: 125, armMax: 180, armTol: 15, freezeSec: 1.0 },
-        '1':     { name: 'Adım 1',  short: 'A1',  torsoMin: 35, torsoMax: 58, torsoTol: 9, extMin: 158, extIdeal: 170, checkExt: true, armMin: 65, armMax: 118, armTol: 12, freezeSec: 2.0 },
-        '2':     { name: 'Adım 2',  short: 'A2',  torsoMin: 42, torsoMax: 66, torsoTol: 9, extMin: 155, extIdeal: 168, checkExt: true, armMin: 65, armMax: 118, armTol: 12, freezeSec: 0 },
-        '3':     { name: 'Adım 3',  short: 'A3',  torsoMin: 50, torsoMax: 74, torsoTol: 10, extMin: 152, extIdeal: 165, checkExt: true, armMin: 65, armMax: 120, armTol: 12, freezeSec: 0 },
-        '4':     { name: 'Adım 4+', short: 'A4+', torsoMin: 58, torsoMax: 84, torsoTol: 10, extMin: 150, extIdeal: 165, checkExt: false, armMin: 65, armMax: 122, armTol: 14, freezeSec: 0 }
+        '1':     { name: 'Adım 1',  short: 'A1',  torsoMin: 35, torsoMax: 58, torsoTol: 9, extMin: 158, extIdeal: 170, checkExt: true, armMin: 65, armMax: 118, armTol: 12, freezeSec: 2.0 }
       };
 
       const state = {
@@ -703,7 +697,6 @@
         }
       }
 
-      // Sadece 2 kritik an: (1) Hazır'da kalça kaldırma, (2) Adım 1 triple extension
       function updateAutoPhase(lm, videoTime, isReplay) {
         if (!state.poseOverlayEnabled || state.phaseMode !== 'auto' || !lm || lm.length < 29) return;
         const leftHip = lm[23], rightHip = lm[24];
@@ -732,7 +725,7 @@
           }
         };
 
-        // 1) Hazır pozisyonunda kalçayı kaldırma anı (1.0 sn duraklama)
+        // 1) Hazır pozisyonunda kalçayı kaldırma anı
         if (state.phaseKey === 'kurulum') {
           const lifted = (state.baseHipY - hip.y) > 0.065 && hipSpeed < 0.25;
           if (lifted) {
@@ -749,7 +742,7 @@
           return;
         }
 
-        // 2) Çıkış kilidi (takozdan yatay ayrılma)
+        // Çıkış kapısı
         if (!state.launched) {
           if (Math.abs(hip.x - state.baseHipX) > 0.10 && hipSpeed > 0.24 && (videoTime - state.lastStepTime) > 0.25) {
             state.launched = true;
@@ -758,7 +751,7 @@
           return;
         }
 
-        // 3) Birinci adımda triple extension anı (2.0 sn duraklama + kol duruşu)
+        // 2) Birinci adımda triple extension + kol duruşu kontrolü
         if (state.phaseKey === 'hazir') {
           const leftExt = computeAngleDeg(leftHip, leftKnee, leftAnkle);
           const rightExt = computeAngleDeg(rightHip, rightKnee, rightAnkle);
