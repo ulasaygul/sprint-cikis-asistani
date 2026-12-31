@@ -10,7 +10,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
   <style>
-    :root { color-scheme: dark; }
+    :root {
+      color-scheme: dark;
+      --vw: 100vw;
+      --vh: 100dvh;
+    }
     html, body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: #0b0f17;
@@ -24,40 +28,50 @@
     /* Dikey Mod: Normal akis */
     body.mode-portrait {
       overflow-x: hidden;
+      overflow-y: auto;
+      height: auto;
+      position: static;
     }
     body.mode-portrait #rotatableStage {
+      position: static;
       width: 100%;
       max-width: 448px;
+      height: auto;
       margin: 0 auto;
       padding: 12px 12px 40px 12px;
       display: flex;
       flex-direction: column;
       gap: 12px;
       transform: none;
+      overflow: visible;
     }
     body.mode-portrait #viewportSection {
       width: 100%;
       aspect-ratio: 9 / 16;
       max-height: 68dvh;
+      height: auto;
+      min-height: 0;
       border-radius: 24px;
     }
 
-    /* Varsayilan Yatay Mod: Sahneyi -90° cevirerek uzun kenar boyunca asagi kaydirma */
+    /* Varsayilan Yatay Mod: +90deg cevirerek tam oturma (kayip alan yok) */
     body.mode-landscape {
       overflow: hidden;
-      width: 100vw;
-      height: 100dvh;
-      position: relative;
+      width: var(--vw);
+      height: var(--vh);
+      position: fixed;
+      inset: 0;
     }
     body.mode-landscape #rotatableStage {
       position: absolute;
       top: 50%;
       left: 50%;
-      width: 100dvh;
-      height: 100vw;
-      transform: translate(-50%, -50%) rotate(-90deg);
+      width: var(--vh);
+      height: var(--vw);
+      transform: translate(-50%, -50%) rotate(90deg);
       transform-origin: center center;
       overflow-y: auto;
+      overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
       padding: 10px 14px 48px 14px;
       display: flex;
@@ -67,8 +81,8 @@
     }
     body.mode-landscape #viewportSection {
       width: 100%;
-      min-height: calc(100vw - 20px);
-      height: calc(100vw - 20px);
+      min-height: calc(var(--vw) - 20px);
+      height: calc(var(--vw) - 20px);
       flex-shrink: 0;
       border-radius: 24px;
     }
@@ -152,7 +166,7 @@
           </div>
           <div>
             <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-            <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.46 • 01.01</p>
+            <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.47 • 01.01</p>
           </div>
         </div>
       </header>
@@ -180,7 +194,6 @@
       <video id="liveVideo" autoplay playsinline muted class="w-full h-full object-contain bg-black"></video>
       <canvas id="livePoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-10"></canvas>
 
-      <!-- Sol üst köşe: Küçük kamera değişim ikonu (Ön/Arka) -->
       <button
         id="flipCameraCornerBtn"
         type="button"
@@ -193,7 +206,6 @@
         </svg>
       </button>
 
-      <!-- Sağ üst köşe: Tek Yatay/Dikey Mod butonu + Analiz -->
       <div class="absolute top-3 right-3 z-20 flex items-center gap-1.5">
         <button
           id="orientationOverlayBtn"
@@ -224,7 +236,7 @@
         </span>
         <p id="placeholderTitle" class="text-sm font-bold text-white mb-0.5">Kamera Hazır Değil</p>
         <p id="placeholderDesc" class="text-[11px] text-slate-400 mb-3 max-w-[340px]">
-          Telefonu -90° yan tutarak tam ekran çekim yapabilir veya aşağı kaydırıp kontrolleri kullanabilirsin.
+          Telefonu yan tutarak tam ekran çekim yapabilir veya aşağı kaydırıp kontrolleri kullanabilirsin.
         </p>
         <div class="flex flex-wrap items-center justify-center gap-2">
           <button id="startCameraBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black tracking-wide active:scale-95 transition shadow-lg">
@@ -428,6 +440,14 @@
       let poseInstance = null, poseLoading = false, poseBusy = false, rafId = null;
       let lastLandmarks = null, lastSentTime = -1, lastSendMs = 0;
 
+      function updateViewportVars() {
+        const vv = window.visualViewport;
+        const w = vv ? vv.width : window.innerWidth;
+        const h = vv ? vv.height : window.innerHeight;
+        document.documentElement.style.setProperty('--vw', Math.round(w) + 'px');
+        document.documentElement.style.setProperty('--vh', Math.round(h) + 'px');
+      }
+
       function getActiveRollDeg() { return 0; }
 
       async function tryLockDeviceOrientation(mode) {
@@ -439,6 +459,7 @@
       }
 
       function syncOrientationUI() {
+        updateViewportVars();
         const isLand = state.landscapeMode;
         document.body.classList.toggle('mode-landscape', isLand);
         document.body.classList.toggle('mode-portrait', !isLand);
@@ -663,7 +684,7 @@
         clearFreeze(); state.step1Captured = false; state.step1PeakScore = -999; state.step1PeakTime = 0; state.step1PeakLandmarks = null; state.step1DropCount = 0; updatePhaseUI();
       }
       function updatePhaseUI() {
-        const tag = state.landscapeMode ? 'Yatay (-90°)' : 'Dikey (0°)';
+        const tag = state.landscapeMode ? 'Yatay (+90°)' : 'Dikey (0°)';
         if (byId('phaseNotePill')) byId('phaseNotePill').textContent = (state.step1Captured ? '1. Adım Yakalandı · ' : '180° Ext · 45° Gövde · ') + tag;
         document.querySelectorAll('.phase-opt').forEach((b) => {
           const active = b.dataset.phase === state.phaseMode;
@@ -937,6 +958,9 @@
           syncAnalyzeUI();
         } catch (e) { showToast('Kamera açılamadı.', 'warning'); }
       }
+
+      window.addEventListener('resize', updateViewportVars);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', updateViewportVars);
 
       byId('dismissToastBtn').onclick = () => byId('toastBox').classList.add('hidden');
       byId('startCameraBtn').onclick = startCamera;
