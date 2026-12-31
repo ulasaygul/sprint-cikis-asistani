@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.19 • 30.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.20 • 31.12</p>
         </div>
       </div>
 
@@ -285,9 +285,8 @@
           <span id="replayReactionPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-xs font-extrabold tabular-nums">Reaksiyon: ~0 ms</span>
         </div>
         <span id="replayFilePill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-[11px] font-bold truncate max-w-full">video.mp4</span>
-        <span id="leadFootPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-white/15 text-white text-[11px] font-extrabold">Sol Önde</span>
-        <span id="bioFeedbackPill" class="hidden px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/50 text-emerald-200 text-[11px] font-extrabold leading-snug">Adım 1: Uygun</span>
-        <span id="heelFeedbackPill" class="hidden px-3 py-1 rounded-full bg-black/80 border border-white/20 text-slate-200 text-[11px] font-extrabold leading-snug">Düşük Topuk: ~8 cm</span>
+        <!-- Tek satırlık sade duraklama/faz rozeti (sadece freeze sırasında görünür) -->
+        <span id="freezePill" class="hidden px-3 py-1 rounded-full bg-black/85 border border-emerald-400/60 text-white text-xs font-black tabular-nums">HZR · 1.0s</span>
         <span id="manualHintPill" class="hidden px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold">Manuel: Omuz → Kalça → Diz dokun</span>
       </div>
 
@@ -336,63 +335,17 @@
 
   <script>
     (function () {
-      const COLORS = {
-        green: '#10b981',
-        yellow: '#f59e0b',
-        red: '#ef4444'
-      };
+      const COLORS = { green: '#10b981', yellow: '#f59e0b', red: '#ef4444' };
 
-      // Her faz için hedef açı aralıkları + toleranslı 3 renk değerlendirme
+      // Duraklama süreleri (sn): Hazır -> 1 sn, Adım 1..4+ -> 2 sn
       const PHASE_TARGETS = {
-        kurulum: {
-          name: 'Kurulum', short: 'KRL',
-          torsoMin: 18, torsoMax: 48, torsoTol: 10,
-          extMin: 0, extIdeal: 0, checkExt: false,
-          armMin: 120, armMax: 180, armTol: 15,
-          checkHeel: false
-        },
-        hazir: {
-          name: 'Hazır', short: 'HZR',
-          torsoMin: 20, torsoMax: 52, torsoTol: 10,
-          extMin: 0, extIdeal: 0, checkExt: false,
-          armMin: 125, armMax: 180, armTol: 15,
-          checkHeel: false
-        },
-        cikis: {
-          name: 'Takoz Çıkış', short: 'ÇKŞ',
-          torsoMin: 30, torsoMax: 56, torsoTol: 9,
-          extMin: 158, extIdeal: 170, checkExt: true,
-          armMin: 65, armMax: 120, armTol: 12,
-          checkHeel: true
-        },
-        '1': {
-          name: 'Adım 1', short: 'A1',
-          torsoMin: 35, torsoMax: 58, torsoTol: 9,
-          extMin: 158, extIdeal: 170, checkExt: true,
-          armMin: 65, armMax: 118, armTol: 12,
-          checkHeel: true
-        },
-        '2': {
-          name: 'Adım 2', short: 'A2',
-          torsoMin: 42, torsoMax: 66, torsoTol: 9,
-          extMin: 155, extIdeal: 168, checkExt: true,
-          armMin: 65, armMax: 118, armTol: 12,
-          checkHeel: true
-        },
-        '3': {
-          name: 'Adım 3', short: 'A3',
-          torsoMin: 50, torsoMax: 74, torsoTol: 10,
-          extMin: 152, extIdeal: 165, checkExt: true,
-          armMin: 65, armMax: 120, armTol: 12,
-          checkHeel: true
-        },
-        '4': {
-          name: 'Adım 4+', short: 'A4+',
-          torsoMin: 58, torsoMax: 84, torsoTol: 10,
-          extMin: 150, extIdeal: 165, checkExt: false,
-          armMin: 65, armMax: 122, armTol: 14,
-          checkHeel: true
-        }
+        kurulum: { name: 'Kurulum', short: 'KRL', torsoMin: 18, torsoMax: 48, torsoTol: 9, extMin: 0, extIdeal: 0, checkExt: false, armMin: 120, armMax: 180, armTol: 15, checkHeel: false, freezeSec: 0 },
+        hazir:   { name: 'Hazır',   short: 'HZR', torsoMin: 20, torsoMax: 52, torsoTol: 9, extMin: 0, extIdeal: 0, checkExt: false, armMin: 125, armMax: 180, armTol: 15, checkHeel: false, freezeSec: 1.0 },
+        cikis:   { name: 'Takoz',   short: 'ÇKŞ', torsoMin: 30, torsoMax: 56, torsoTol: 9, extMin: 158, extIdeal: 170, checkExt: true, armMin: 65, armMax: 120, armTol: 12, checkHeel: true, freezeSec: 1.5 },
+        '1':     { name: 'Adım 1',  short: 'A1',  torsoMin: 35, torsoMax: 58, torsoTol: 9, extMin: 158, extIdeal: 170, checkExt: true, armMin: 65, armMax: 118, armTol: 12, checkHeel: true, freezeSec: 2.0 },
+        '2':     { name: 'Adım 2',  short: 'A2',  torsoMin: 42, torsoMax: 66, torsoTol: 9, extMin: 155, extIdeal: 168, checkExt: true, armMin: 65, armMax: 118, armTol: 12, checkHeel: true, freezeSec: 2.0 },
+        '3':     { name: 'Adım 3',  short: 'A3',  torsoMin: 50, torsoMax: 74, torsoTol: 10, extMin: 152, extIdeal: 165, checkExt: true, armMin: 65, armMax: 120, armTol: 12, checkHeel: true, freezeSec: 2.0 },
+        '4':     { name: 'Adım 4+', short: 'A4+', torsoMin: 58, torsoMax: 84, torsoTol: 10, extMin: 150, extIdeal: 165, checkExt: false, armMin: 65, armMax: 122, armTol: 14, checkHeel: true, freezeSec: 2.0 }
       };
       const PHASE_ORDER = ['kurulum', 'hazir', 'cikis', '1', '2', '3', '4'];
 
@@ -408,12 +361,13 @@
         peakAnkleY: 0, lastAnkleY: 0, lastStepTime: 0, prevReplayTime: 0,
         shotPerfMs: null, trackedHandIdx: null, trackedHandName: null,
         baselineHand: null, reactionMs: null, reactionPart: null,
-        maxHeelCmByPhase: {}
+        // Kritik an duraklama (freeze-frame) durumu
+        freezeActive: false, freezePhase: null, freezeUntilMs: 0, freezeTriggered: {}
       };
 
       const byId = (id) => document.getElementById(id);
       let audioCtx = null, reverbBuffer = null, mediaStream = null, mediaRecorder = null, recordedChunks = [], currentClipBlob = null, currentClipMime = 'video/webm', currentClipUrl = null;
-      let prepTimer = null, holdTimer = null, recTimer = null, recStopTimer = null;
+      let prepTimer = null, holdTimer = null, recTimer = null, recStopTimer = null, freezeTimer = null;
       let poseInstance = null, poseLoading = false, poseBusy = false, rafId = null;
       let lastLandmarks = null, lastSentTime = -1, lastSendMs = 0;
 
@@ -578,31 +532,18 @@
       }
 
       async function saveCurrentClip() {
-        if (!currentClipBlob && !currentClipUrl) {
-          showToast('Kaydedilecek video bulunamadı.', 'warning');
-          return;
-        }
+        if (!currentClipBlob && !currentClipUrl) { showToast('Kaydedilecek video bulunamadı.', 'warning'); return; }
         const mime = currentClipMime || (currentClipBlob && currentClipBlob.type) || 'video/webm';
         const fileName = buildClipFilename(mime);
-
         try {
           if (currentClipBlob && navigator.share && navigator.canShare) {
             const file = new File([currentClipBlob], fileName, { type: mime });
-            if (navigator.canShare({ files: [file] })) {
-              await navigator.share({ files: [file], title: 'Sprint Çıkış Videosu' });
-              return;
-            }
+            if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Sprint Çıkış Videosu' }); return; }
           }
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
-        }
-
+        } catch (err) { if (err && err.name === 'AbortError') return; }
         const a = document.createElement('a');
         a.href = currentClipUrl || URL.createObjectURL(currentClipBlob);
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
+        a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
         showToast('Video indiriliyor: ' + fileName);
       }
 
@@ -628,16 +569,14 @@
       }
 
       function computeAngleDeg(a, b, c) {
-        const abx = a.x - b.x, aby = a.y - b.y;
-        const cbx = c.x - b.x, cby = c.y - b.y;
+        const abx = a.x - b.x, aby = a.y - b.y, cbx = c.x - b.x, cby = c.y - b.y;
         const mag = Math.hypot(abx, aby) * Math.hypot(cbx, cby);
         if (!mag) return 0;
         return Math.round((Math.acos(Math.max(-1, Math.min(1, (abx * cbx + aby * cby) / mag))) * 180) / Math.PI);
       }
 
       function computeTorsoLeanDeg(shoulder, hip) {
-        const dx = Math.abs(shoulder.x - hip.x);
-        const dy = Math.max(0.0001, Math.abs(hip.y - shoulder.y));
+        const dx = Math.abs(shoulder.x - hip.x), dy = Math.max(0.0001, Math.abs(hip.y - shoulder.y));
         return Math.round((Math.atan2(dx, dy) * 180) / Math.PI);
       }
 
@@ -658,12 +597,49 @@
         ctx.fillStyle = '#f8fafc'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + 6, by + h / 2);
       }
 
+      function clearFreeze() {
+        clearTimeout(freezeTimer); freezeTimer = null;
+        state.freezeActive = false; state.freezePhase = null; state.freezeUntilMs = 0;
+        const pill = byId('freezePill');
+        if (pill) pill.classList.add('hidden');
+        const c = byId('replayPoseCanvas');
+        if (c && !state.manualMode) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+      }
+
+      function triggerFreezeForPhase(phaseKey, durationSec) {
+        const vid = byId('replayVideo');
+        if (!vid || !durationSec || durationSec <= 0) return;
+        clearFreeze();
+        state.freezeActive = true;
+        state.freezePhase = phaseKey;
+        state.freezeUntilMs = performance.now() + durationSec * 1000;
+        vid.pause();
+
+        const target = PHASE_TARGETS[phaseKey] || PHASE_TARGETS.kurulum;
+        const pill = byId('freezePill');
+        if (pill) {
+          pill.textContent = target.short + ' · ' + durationSec.toFixed(1) + 's';
+          pill.classList.remove('hidden');
+        }
+        if (lastLandmarks) drawReferenceStyleOverlay(byId('replayPoseCanvas'), vid, lastLandmarks);
+
+        freezeTimer = setTimeout(() => {
+          clearFreeze();
+          const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
+          if (modalOpen && vid.src) {
+            vid.playbackRate = state.playbackSpeed;
+            vid.play().catch(() => {});
+          }
+        }, durationSec * 1000);
+      }
+
       function resetPhaseTracker() {
+        clearFreeze();
         state.phaseKey = 'kurulum';
         state.baseHipY = null; state.baseHipX = null; state.prevShoulderX = null;
         state.frontFoot = null; state.activeDriveFoot = null; state.awaitingGroundContact = false;
         state.peakAnkleY = 0; state.lastAnkleY = 0; state.lastStepTime = 0;
-        state.maxHeelCmByPhase = {};
+        state.freezeTriggered = {};
         updatePhaseUI();
       }
 
@@ -690,9 +666,7 @@
           pill.textContent = 'Reaksiyon: Ölçülemedi';
           pill.className = 'px-3 py-1 rounded-full bg-black/75 border border-slate-500/40 text-slate-300 text-xs font-extrabold tabular-nums';
           pill.classList.remove('hidden');
-        } else {
-          pill.classList.add('hidden');
-        }
+        } else pill.classList.add('hidden');
       }
 
       function pickNearestHandIndex(lm) {
@@ -700,11 +674,9 @@
         if (!left && !right) return null;
         if (left && !right) return 15;
         if (!left && right) return 16;
-        const lz = typeof left.z === 'number' ? left.z : 0;
-        const rz = typeof right.z === 'number' ? right.z : 0;
+        const lz = typeof left.z === 'number' ? left.z : 0, rz = typeof right.z === 'number' ? right.z : 0;
         if (Math.abs(lz - rz) > 0.04) return lz < rz ? 15 : 16;
-        const lv = typeof left.visibility === 'number' ? left.visibility : 0.5;
-        const rv = typeof right.visibility === 'number' ? right.visibility : 0.5;
+        const lv = typeof left.visibility === 'number' ? left.visibility : 0.5, rv = typeof right.visibility === 'number' ? right.visibility : 0.5;
         return lv >= rv ? 15 : 16;
       }
 
@@ -712,36 +684,24 @@
         if (!lm || state.reactionMs !== null) return;
         if (state.shotPerfMs === null) {
           const idx = pickNearestHandIndex(lm);
-          if (idx !== null && lm[idx]) {
-            state.trackedHandIdx = idx;
-            state.trackedHandName = idx === 15 ? 'Sol El' : 'Sağ El';
-            state.baselineHand = { x: lm[idx].x, y: lm[idx].y };
-          }
+          if (idx !== null && lm[idx]) { state.trackedHandIdx = idx; state.trackedHandName = idx === 15 ? 'Sol El' : 'Sağ El'; state.baselineHand = { x: lm[idx].x, y: lm[idx].y }; }
           return;
         }
         if (state.trackedHandIdx === null) {
           state.trackedHandIdx = pickNearestHandIndex(lm);
-          if (state.trackedHandIdx !== null) {
-            state.trackedHandName = state.trackedHandIdx === 15 ? 'Sol El' : 'Sağ El';
-          }
+          if (state.trackedHandIdx !== null) state.trackedHandName = state.trackedHandIdx === 15 ? 'Sol El' : 'Sağ El';
         }
         const hand = state.trackedHandIdx !== null ? lm[state.trackedHandIdx] : null;
         if (!hand) return;
-        if (!state.baselineHand) {
-          state.baselineHand = { x: hand.x, y: hand.y };
-          return;
-        }
+        if (!state.baselineHand) { state.baselineHand = { x: hand.x, y: hand.y }; return; }
         const dtMs = performance.now() - state.shotPerfMs;
         if (dtMs < 60 || dtMs > 1500) return;
-        const dist = Math.hypot(hand.x - state.baselineHand.x, hand.y - state.baselineHand.y);
-        if (dist > 0.01) {
-          state.reactionMs = Math.round(dtMs);
-          state.reactionPart = state.trackedHandName || 'El';
-          updateReactionPill();
+        if (Math.hypot(hand.x - state.baselineHand.x, hand.y - state.baselineHand.y) > 0.01) {
+          state.reactionMs = Math.round(dtMs); state.reactionPart = state.trackedHandName || 'El'; updateReactionPill();
         }
       }
 
-      function updateAutoPhase(leftAnkle, rightAnkle, shoulder, hip, videoTime) {
+      function updateAutoPhase(leftAnkle, rightAnkle, shoulder, hip, videoTime, isReplay) {
         if (!state.poseOverlayEnabled || state.phaseMode !== 'auto' || !leftAnkle || !rightAnkle || !hip) return;
         if (videoTime < state.lastStepTime) { resetPhaseTracker(); return; }
         if (state.baseHipY === null) state.baseHipY = hip.y;
@@ -761,11 +721,22 @@
           state.activeDriveFoot = leftAhead ? 'right' : 'left';
         }
 
+        const maybeFreeze = (key) => {
+          if (!isReplay || state.freezeActive || state.freezeTriggered[key]) return;
+          const t = PHASE_TARGETS[key];
+          if (t && t.freezeSec > 0) {
+            state.freezeTriggered[key] = true;
+            triggerFreezeForPhase(key, t.freezeSec);
+          }
+        };
+
         if (state.phaseKey === 'kurulum' && (state.baseHipY - hip.y) > 0.045 && (videoTime - state.lastStepTime) > 0.12) {
-          state.phaseKey = 'hazir'; state.lastStepTime = videoTime; updatePhaseUI(); return;
+          state.phaseKey = 'hazir'; state.lastStepTime = videoTime; updatePhaseUI();
+          maybeFreeze('hazir'); return;
         }
         if (state.phaseKey === 'hazir' && Math.abs(hip.x - state.baseHipX) > 0.055 && (videoTime - state.lastStepTime) > 0.12) {
-          state.phaseKey = 'cikis'; state.lastStepTime = videoTime; updatePhaseUI(); return;
+          state.phaseKey = 'cikis'; state.lastStepTime = videoTime; updatePhaseUI();
+          maybeFreeze('cikis'); return;
         }
         if (!state.activeDriveFoot) return;
 
@@ -787,34 +758,23 @@
             state.lastStepTime = videoTime; state.awaitingGroundContact = false;
             state.activeDriveFoot = state.activeDriveFoot === 'left' ? 'right' : 'left';
             state.peakAnkleY = 0; updatePhaseUI();
+            maybeFreeze(state.phaseKey);
           }
           state.lastAnkleY = swingA.y;
         }
       }
 
-      // 3 renkli tolerans değerlendirme: yeşil / sarı / kırmızı
       function rateTorso(torsoDeg, t) {
-        if (torsoDeg >= t.torsoMin && torsoDeg <= t.torsoMax) {
-          return { color: COLORS.green, level: 'green', msg: 'Gövde açısı uygun (' + torsoDeg + '°)' };
-        }
-        if (torsoDeg > t.torsoMax && torsoDeg <= t.torsoMax + t.torsoTol) {
-          return { color: COLORS.yellow, level: 'yellow', msg: 'Hafif dikelme (' + torsoDeg + '°)' };
-        }
-        if (torsoDeg < t.torsoMin && torsoDeg >= t.torsoMin - t.torsoTol) {
-          return { color: COLORS.yellow, level: 'yellow', msg: 'Biraz yatık (' + torsoDeg + '°)' };
-        }
-        return {
-          color: COLORS.red,
-          level: 'red',
-          msg: torsoDeg > t.torsoMax ? 'Erken kalkma (' + torsoDeg + '°)' : 'Aşırı yatık (' + torsoDeg + '°)'
-        };
+        if (torsoDeg >= t.torsoMin && torsoDeg <= t.torsoMax) return COLORS.green;
+        if (torsoDeg >= t.torsoMin - t.torsoTol && torsoDeg <= t.torsoMax + t.torsoTol) return COLORS.yellow;
+        return COLORS.red;
       }
 
       function rateTripleExtension(extDeg, t) {
-        if (!t.checkExt) return { color: COLORS.green, level: 'green', ok: true, msg: '' };
-        if (extDeg >= t.extIdeal) return { color: COLORS.green, level: 'green', ok: true, msg: 'Triple ext OK (' + extDeg + '°)' };
-        if (extDeg >= t.extMin) return { color: COLORS.yellow, level: 'yellow', ok: true, msg: 'Triple ext yakın (' + extDeg + '°)' };
-        return { color: COLORS.red, level: 'red', ok: false, msg: 'İtme bacağı eksik (' + extDeg + '°)' };
+        if (!t.checkExt) return COLORS.green;
+        if (extDeg >= t.extIdeal) return COLORS.green;
+        if (extDeg >= t.extMin) return COLORS.yellow;
+        return COLORS.red;
       }
 
       function rateArm(elbowDeg, t) {
@@ -823,18 +783,15 @@
         return COLORS.red;
       }
 
-      // Düşük topuk tahmini: atletin kaval uzunluğunu ~42 cm referans alır
       function estimateHeelCm(stanceAnkle, swingAnkle, stanceKnee) {
         const shinPx = Math.max(0.06, Math.hypot(stanceKnee.x - stanceAnkle.x, stanceKnee.y - stanceAnkle.y));
-        const liftNorm = Math.max(0, stanceAnkle.y - swingAnkle.y);
-        return Math.round((liftNorm / shinPx) * 42);
+        return Math.round((Math.max(0, stanceAnkle.y - swingAnkle.y) / shinPx) * 42);
       }
 
       function rateHeel(cm) {
-        if (cm <= 10) return { color: COLORS.green, level: 'green', msg: 'Düşük topuk OK (~' + cm + ' cm)' };
-        if (cm <= 15) return { color: COLORS.yellow, level: 'yellow', msg: 'Topuk sınırda (~' + cm + ' cm)' };
-        if (cm <= 20) return { color: COLORS.yellow, level: 'yellow', msg: 'Topuk biraz yüksek (~' + cm + ' cm)' };
-        return { color: COLORS.red, level: 'red', msg: 'Topuk çok yüksek (~' + cm + ' cm)' };
+        if (cm <= 10) return COLORS.green;
+        if (cm <= 20) return COLORS.yellow;
+        return COLORS.red;
       }
 
       function drawReferenceStyleOverlay(canvas, video, lm) {
@@ -846,22 +803,15 @@
         const px = (p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h });
 
         const leftStance = lm[27].y >= lm[28].y;
-        const stSh = leftStance ? lm[11] : lm[12];
-        const stHp = leftStance ? lm[23] : lm[24];
-        const stKn = leftStance ? lm[25] : lm[26];
-        const stAn = leftStance ? lm[27] : lm[28];
-
-        const swHp = leftStance ? lm[24] : lm[23];
-        const swKn = leftStance ? lm[26] : lm[25];
-        const swAn = leftStance ? lm[28] : lm[27];
+        const stSh = leftStance ? lm[11] : lm[12], stHp = leftStance ? lm[23] : lm[24], stKn = leftStance ? lm[25] : lm[26], stAn = leftStance ? lm[27] : lm[28];
+        const swHp = leftStance ? lm[24] : lm[23], swKn = leftStance ? lm[26] : lm[25], swAn = leftStance ? lm[28] : lm[27];
 
         const lSh = px(lm[11]), lEl = px(lm[13]), lWr = px(lm[15]);
         const rSh = px(lm[12]), rEl = px(lm[14]), rWr = px(lm[16]);
-
         const s = px(stSh), h = px(stHp), k = px(stKn), a = px(stAn);
         const sh = px(swHp), sk = px(swKn), sa = px(swAn);
 
-        const activeKey = state.phaseMode === 'auto' ? state.phaseKey : state.phaseMode;
+        const activeKey = state.freezeActive && state.freezePhase ? state.freezePhase : (state.phaseMode === 'auto' ? state.phaseKey : state.phaseMode);
         const target = PHASE_TARGETS[activeKey] || PHASE_TARGETS.kurulum;
 
         const torsoLean = computeTorsoLeanDeg(stSh, stHp);
@@ -870,100 +820,34 @@
         const lArmAngle = computeAngleDeg(lSh, lEl, lWr);
         const rArmAngle = computeAngleDeg(rSh, rEl, rWr);
 
-        const torsoRes = rateTorso(torsoLean, target);
-        const extRes = rateTripleExtension(extAngle, target);
+        const torsoColor = rateTorso(torsoLean, target);
+        const extColor = rateTripleExtension(extAngle, target);
+        const heelColor = target.checkHeel ? rateHeel(estimateHeelCm(stAn, swAn, stKn)) : COLORS.green;
         const lArmColor = rateArm(lArmAngle, target);
         const rArmColor = rateArm(rArmAngle, target);
 
-        // Tüm çizgiler eşit kalınlıkta
         const lw = Math.max(4, Math.round(Math.min(r.w, r.h) * 0.007));
         const dr = Math.max(5, Math.round(lw * 1.15));
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = lw;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = lw;
 
-        // Gövde çizgisi (omuz -> kalça)
-        ctx.strokeStyle = torsoRes.color;
-        ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(h.x, h.y); ctx.stroke();
+        ctx.strokeStyle = torsoColor; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(h.x, h.y); ctx.stroke();
+        ctx.strokeStyle = extColor; ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(k.x, k.y); ctx.lineTo(a.x, a.y); ctx.stroke();
+        ctx.strokeStyle = heelColor; ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(sk.x, sk.y); ctx.lineTo(sa.x, sa.y); ctx.stroke();
+        ctx.strokeStyle = lArmColor; ctx.beginPath(); ctx.moveTo(lSh.x, lSh.y); ctx.lineTo(lEl.x, lEl.y); ctx.lineTo(lWr.x, lWr.y); ctx.stroke();
+        ctx.strokeStyle = rArmColor; ctx.beginPath(); ctx.moveTo(rSh.x, rSh.y); ctx.lineTo(rEl.x, rEl.y); ctx.lineTo(rWr.x, rWr.y); ctx.stroke();
 
-        // İtme bacağı (kalça -> diz -> ayak bileği): triple extension
-        ctx.strokeStyle = extRes.color;
-        ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(k.x, k.y); ctx.lineTo(a.x, a.y); ctx.stroke();
-
-        // Salınım bacağı (kalça -> diz -> ayak bileği)
-        const heelCm = estimateHeelCm(stAn, swAn, stKn);
-        const heelRes = target.checkHeel ? rateHeel(heelCm) : { color: COLORS.green, level: 'green', msg: '' };
-        ctx.strokeStyle = heelRes.color;
-        ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(sk.x, sk.y); ctx.lineTo(sa.x, sa.y); ctx.stroke();
-
-        // Sol ve Sağ kol savrulması
-        ctx.strokeStyle = lArmColor;
-        ctx.beginPath(); ctx.moveTo(lSh.x, lSh.y); ctx.lineTo(lEl.x, lEl.y); ctx.lineTo(lWr.x, lWr.y); ctx.stroke();
-
-        ctx.strokeStyle = rArmColor;
-        ctx.beginPath(); ctx.moveTo(rSh.x, rSh.y); ctx.lineTo(rEl.x, rEl.y); ctx.lineTo(rWr.x, rWr.y); ctx.stroke();
-
-        // Eklem noktaları
         drawJointDot(ctx, s.x, s.y, '#f8fafc', dr);
-        drawJointDot(ctx, h.x, h.y, torsoRes.color, dr);
-        drawJointDot(ctx, k.x, k.y, extRes.color, dr);
-        drawJointDot(ctx, a.x, a.y, extRes.color, dr);
-        drawJointDot(ctx, sk.x, sk.y, heelRes.color, dr);
-        drawJointDot(ctx, sa.x, sa.y, heelRes.color, dr);
+        drawJointDot(ctx, h.x, h.y, torsoColor, dr);
+        drawJointDot(ctx, k.x, k.y, extColor, dr);
+        drawJointDot(ctx, a.x, a.y, extColor, dr);
+        drawJointDot(ctx, sk.x, sk.y, heelColor, dr);
+        drawJointDot(ctx, sa.x, sa.y, heelColor, dr);
         drawJointDot(ctx, lEl.x, lEl.y, lArmColor, dr);
         drawJointDot(ctx, rEl.x, rEl.y, rArmColor, dr);
 
-        // Etiketler
-        drawAngleTag(ctx, canvas, h.x, h.y, 'Gövde ' + torsoLean + '°', torsoRes.color);
-        if (target.checkExt) {
-          drawAngleTag(ctx, canvas, k.x, k.y, 'Ext ' + extAngle + '°', extRes.color);
-        } else {
-          drawAngleTag(ctx, canvas, sk.x, sk.y, swingKneeAngle + '°', heelRes.color);
-        }
-
-        // Birleşik geri bildirim (triple extension ok ama gövde dik gibi)
-        const bioPill = byId('bioFeedbackPill');
-        if (bioPill) {
-          let fbText = target.name + ': ';
-          let fbColor = COLORS.green;
-          if (target.checkExt && extRes.ok && torsoRes.level === 'red') {
-            fbText += 'Triple ext OK ama gövde açısı hatalı (' + torsoLean + '°)';
-            fbColor = COLORS.red;
-          } else if (torsoRes.level === 'red' || extRes.level === 'red') {
-            fbText += [torsoRes.level === 'red' ? torsoRes.msg : '', extRes.level === 'red' ? extRes.msg : ''].filter(Boolean).join(' · ');
-            fbColor = COLORS.red;
-          } else if (torsoRes.level === 'yellow' || extRes.level === 'yellow') {
-            fbText += [torsoRes.level === 'yellow' ? torsoRes.msg : '', extRes.level === 'yellow' ? extRes.msg : ''].filter(Boolean).join(' · ');
-            fbColor = COLORS.yellow;
-          } else {
-            fbText += 'Uygun (' + torsoLean + '°)';
-          }
-          bioPill.textContent = fbText;
-          bioPill.style.borderColor = fbColor;
-          bioPill.classList.remove('hidden');
-        }
-
-        // Düşük topuk rozeti + faz içi en yüksek değer takibi
-        const heelPill = byId('heelFeedbackPill');
-        if (heelPill && target.checkHeel) {
-          const prevMax = state.maxHeelCmByPhase[activeKey] || 0;
-          if (heelCm > prevMax) state.maxHeelCmByPhase[activeKey] = heelCm;
-          const shownCm = state.maxHeelCmByPhase[activeKey];
-          const shownRes = rateHeel(shownCm);
-          heelPill.textContent = shownCm > 20
-            ? target.name + ': Arkadan gelen ayak yüksek (~' + shownCm + ' cm) — yere yakın çek'
-            : shownRes.msg;
-          heelPill.style.borderColor = shownRes.color;
-          heelPill.classList.remove('hidden');
-        } else if (heelPill) {
-          heelPill.classList.add('hidden');
-        }
-
-        const footPill = byId('leadFootPill');
-        if (footPill && state.frontFoot) {
-          footPill.textContent = state.frontFoot === 'right' ? 'Sağ Önde' : 'Sol Önde';
-          footPill.classList.remove('hidden');
-        }
+        drawAngleTag(ctx, canvas, h.x, h.y, torsoLean + '°', torsoColor);
+        if (target.checkExt) drawAngleTag(ctx, canvas, k.x, k.y, extAngle + '°', extColor);
+        else drawAngleTag(ctx, canvas, sk.x, sk.y, swingKneeAngle + '°', heelColor);
       }
 
       function drawManualPoints(canvas, video) {
@@ -978,10 +862,7 @@
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
         ctx.stroke();
         pts.forEach((p) => drawJointDot(ctx, p.x, p.y, COLORS.yellow, 8));
-        if (pts.length >= 3) {
-          const deg = computeAngleDeg(pts[0], pts[1], pts[2]);
-          drawAngleTag(ctx, canvas, pts[1].x, pts[1].y, deg + '°', COLORS.yellow);
-        }
+        if (pts.length >= 3) drawAngleTag(ctx, canvas, pts[1].x, pts[1].y, computeAngleDeg(pts[0], pts[1], pts[2]) + '°', COLORS.yellow);
       }
 
       async function ensurePose() {
@@ -1005,9 +886,9 @@
             measureReactionFromLandmarks(lastLandmarks);
             const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
             const vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
-            if (vid && state.poseOverlayEnabled && state.phaseMode === 'auto') {
+            if (vid && state.poseOverlayEnabled && state.phaseMode === 'auto' && !state.freezeActive) {
               const lm = lastLandmarks, leftStance = lm[27].y >= lm[28].y;
-              updateAutoPhase(lm[27], lm[28], leftStance ? lm[11] : lm[12], leftStance ? lm[23] : lm[24], vid.currentTime || 0);
+              updateAutoPhase(lm[27], lm[28], leftStance ? lm[11] : lm[12], leftStance ? lm[23] : lm[24], vid.currentTime || 0, modalOpen);
             }
           });
           poseInstance = pose;
@@ -1016,9 +897,7 @@
         return poseInstance;
       }
 
-      function stopPoseLoop() {
-        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
-      }
+      function stopPoseLoop() { if (rafId) { cancelAnimationFrame(rafId); rafId = null; } }
 
       function startPoseLoop() {
         stopPoseLoop();
@@ -1029,6 +908,16 @@
 
           const canvas = byId(modalOpen ? 'replayPoseCanvas' : 'livePoseCanvas');
           const vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
+
+          if (modalOpen && state.freezeActive) {
+            const rem = Math.max(0, (state.freezeUntilMs - nowMs) / 1000);
+            const t = PHASE_TARGETS[state.freezePhase] || PHASE_TARGETS.kurulum;
+            const pill = byId('freezePill');
+            if (pill) pill.textContent = t.short + ' · ' + rem.toFixed(1) + 's';
+            if (lastLandmarks && canvas && vid) drawReferenceStyleOverlay(canvas, vid, lastLandmarks);
+            rafId = requestAnimationFrame(tick);
+            return;
+          }
 
           if (modalOpen && state.manualMode) {
             drawManualPoints(canvas, vid);
@@ -1045,8 +934,11 @@
             }
           }
 
-          if (state.poseOverlayEnabled && lastLandmarks && canvas && vid) {
+          // Tekrar oynatırken çizgiler sadece duraklama anında (veya manuel modda) görünür
+          if (!modalOpen && state.poseOverlayEnabled && lastLandmarks && canvas && vid) {
             drawReferenceStyleOverlay(canvas, vid, lastLandmarks);
+          } else if (modalOpen && canvas && !state.manualMode) {
+            canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
           }
           rafId = requestAnimationFrame(tick);
         };
@@ -1055,11 +947,8 @@
 
       function syncAnalyzeUI() {
         const on = state.poseOverlayEnabled;
-        const liveBtn = byId('liveAnalyzeToggleBtn');
-        const liveDot = byId('liveAnalyzeDot');
-        const liveLbl = byId('liveAnalyzeLabel');
-        const modalBtn = byId('modalAnalyzeToggleBtn');
-        const dot = byId('modalAnalyzeDot'), lbl = byId('modalAnalyzeLabel');
+        const liveBtn = byId('liveAnalyzeToggleBtn'), liveDot = byId('liveAnalyzeDot'), liveLbl = byId('liveAnalyzeLabel');
+        const modalBtn = byId('modalAnalyzeToggleBtn'), dot = byId('modalAnalyzeDot'), lbl = byId('modalAnalyzeLabel');
 
         if (liveBtn) {
           liveBtn.setAttribute('aria-pressed', String(on));
@@ -1080,22 +969,12 @@
         if (lbl) lbl.textContent = on ? 'Analiz: Açık' : 'Analiz: Kapalı';
 
         if (!on) {
-          stopPoseLoop();
-          state.manualMode = false;
+          clearFreeze(); stopPoseLoop(); state.manualMode = false;
           byId('replayPoseCanvas').classList.remove('manual-active');
           byId('manualHintPill').classList.add('hidden');
-          byId('leadFootPill').classList.add('hidden');
-          byId('bioFeedbackPill').classList.add('hidden');
-          byId('heelFeedbackPill').classList.add('hidden');
-          ['livePoseCanvas', 'replayPoseCanvas'].forEach((id) => {
-            const c = byId(id); if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
-          });
-          if (mediaStream && state.shotPerfMs !== null && state.reactionMs === null) {
-            ensurePose().then(() => startPoseLoop());
-          }
-        } else {
-          ensurePose().then(() => startPoseLoop());
-        }
+          ['livePoseCanvas', 'replayPoseCanvas'].forEach((id) => { const c = byId(id); if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height); });
+          if (mediaStream && state.shotPerfMs !== null && state.reactionMs === null) ensurePose().then(() => startPoseLoop());
+        } else ensurePose().then(() => startPoseLoop());
       }
 
       function openModal(url, fileName, canSave) {
@@ -1104,26 +983,15 @@
         resetPhaseTracker(); state.prevReplayTime = 0; state.manualPoints = []; state.manualMode = false; lastSentTime = -1;
         vid.src = url; vid.playbackRate = state.playbackSpeed; vid.currentTime = 0;
 
-        const saveBtn = byId('modalSaveBtn');
-        if (saveBtn) saveBtn.classList.toggle('hidden', !canSave);
-
+        byId('modalSaveBtn').classList.toggle('hidden', !canSave);
         const filePill = byId('replayFilePill');
-        if (filePill) {
-          if (fileName) { filePill.textContent = fileName; filePill.classList.remove('hidden'); }
-          else filePill.classList.add('hidden');
-        }
+        if (fileName) { filePill.textContent = fileName; filePill.classList.remove('hidden'); } else filePill.classList.add('hidden');
+
         const holdPill = byId('replayHoldPill');
-        if (holdPill) {
-          if (!fileName && state.lastHoldDurationSec !== null) {
-            holdPill.textContent = 'Bekleme: ' + state.lastHoldDurationSec.toFixed(2) + ' sn';
-            holdPill.classList.remove('hidden');
-          } else holdPill.classList.add('hidden');
-        }
-        if (fileName) {
-          byId('replayReactionPill').classList.add('hidden');
-        } else {
-          updateReactionPill();
-        }
+        if (!fileName && state.lastHoldDurationSec !== null) { holdPill.textContent = 'Bekleme: ' + state.lastHoldDurationSec.toFixed(2) + ' sn'; holdPill.classList.remove('hidden'); }
+        else holdPill.classList.add('hidden');
+
+        if (fileName) byId('replayReactionPill').classList.add('hidden'); else updateReactionPill();
         if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x';
         syncAnalyzeUI();
         modal.classList.add('is-open');
@@ -1131,7 +999,7 @@
       }
 
       function closeModal() {
-        stopPoseLoop();
+        clearFreeze(); stopPoseLoop();
         byId('fullscreenReplayModal').classList.remove('is-open');
         byId('replayVideo').pause();
         if (mediaStream && state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop());
@@ -1141,11 +1009,8 @@
         clearInterval(prepTimer); clearTimeout(holdTimer); clearInterval(recTimer); clearTimeout(recStopTimer);
         prepTimer = holdTimer = recTimer = recStopTimer = null;
         if (mediaRecorder && mediaRecorder.state === 'recording') { try { mediaRecorder.stop(); } catch (_) {} }
-        byId('countdownOverlay').classList.add('hidden');
-        byId('recordingOverlay').classList.add('hidden');
-        byId('recordProgressWrap').classList.add('hidden');
-        byId('startBtn').classList.remove('hidden');
-        byId('stopBtn').classList.add('hidden');
+        byId('countdownOverlay').classList.add('hidden'); byId('recordingOverlay').classList.add('hidden'); byId('recordProgressWrap').classList.add('hidden');
+        byId('startBtn').classList.remove('hidden'); byId('stopBtn').classList.add('hidden');
         if (msg) showToast(msg);
       }
 
@@ -1158,8 +1023,7 @@
         let rec = false;
         if (mediaStream && window.MediaRecorder) {
           recordedChunks = [];
-          const mime = getRecorderMime();
-          currentClipMime = mime || 'video/webm';
+          const mime = getRecorderMime(); currentClipMime = mime || 'video/webm';
           try {
             mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
             mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
@@ -1167,8 +1031,7 @@
               if (recordedChunks.length > 0) {
                 if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
                 const outMime = mediaRecorder.mimeType || currentClipMime || 'video/webm';
-                currentClipMime = outMime;
-                currentClipBlob = new Blob(recordedChunks, { type: outMime });
+                currentClipMime = outMime; currentClipBlob = new Blob(recordedChunks, { type: outMime });
                 currentClipUrl = URL.createObjectURL(currentClipBlob);
                 openModal(currentClipUrl, null, true);
               }
@@ -1179,8 +1042,7 @@
 
         const total = state.recordSeconds * 1000, start = performance.now();
         byId('recBadgeText').textContent = rec ? 'KAYIT' : 'ÇIKIŞ';
-        byId('recordingOverlay').classList.remove('hidden');
-        byId('recordProgressWrap').classList.remove('hidden');
+        byId('recordingOverlay').classList.remove('hidden'); byId('recordProgressWrap').classList.remove('hidden');
 
         recTimer = setInterval(() => {
           const el = performance.now() - start;
@@ -1190,11 +1052,9 @@
 
         recStopTimer = setTimeout(() => {
           clearInterval(recTimer);
-          byId('recordingOverlay').classList.add('hidden');
-          byId('recordProgressWrap').classList.add('hidden');
+          byId('recordingOverlay').classList.add('hidden'); byId('recordProgressWrap').classList.add('hidden');
           if (rec && mediaRecorder && mediaRecorder.state === 'recording') { try { mediaRecorder.stop(); } catch (_) {} }
-          byId('startBtn').classList.remove('hidden');
-          byId('stopBtn').classList.add('hidden');
+          byId('startBtn').classList.remove('hidden'); byId('stopBtn').classList.add('hidden');
           if (!rec) showToast(state.lastHoldDurationSec !== null ? 'Bekleme: ' + state.lastHoldDurationSec.toFixed(2) + ' sn' : 'Çıkış tamamlandı.');
         }, total);
       }
@@ -1204,24 +1064,16 @@
         state.lastHoldDurationSec = null; state.shotPerfMs = null; state.trackedHandIdx = null;
         state.trackedHandName = null; state.baselineHand = null; state.reactionMs = null; state.reactionPart = null;
         if (mediaStream) ensurePose().then(() => startPoseLoop());
-        byId('startBtn').classList.add('hidden');
-        byId('stopBtn').classList.remove('hidden');
+        byId('startBtn').classList.add('hidden'); byId('stopBtn').classList.remove('hidden');
         let rem = state.prepSeconds;
-        byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem;
-        byId('countdownNumber').textContent = String(rem);
-        byId('countdownNumber').classList.remove('hidden');
-        byId('holdIndicator').classList.add('hidden');
-        byId('countdownOverlay').classList.remove('hidden');
+        byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem; byId('countdownNumber').textContent = String(rem);
+        byId('countdownNumber').classList.remove('hidden'); byId('holdIndicator').classList.add('hidden'); byId('countdownOverlay').classList.remove('hidden');
 
         prepTimer = setInterval(() => {
           rem -= 1;
-          if (rem > 0) {
-            byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem;
-            byId('countdownNumber').textContent = String(rem);
-          } else {
-            clearInterval(prepTimer);
-            byId('countdownNumber').classList.add('hidden');
-            byId('holdIndicator').classList.remove('hidden');
+          if (rem > 0) { byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem; byId('countdownNumber').textContent = String(rem); }
+          else {
+            clearInterval(prepTimer); byId('countdownNumber').classList.add('hidden'); byId('holdIndicator').classList.remove('hidden');
             byId('countdownStatusBadge').textContent = state.setCommandMode === 'set' ? 'SET' : 'HAZIR';
             playCommandVoice(); triggerFlash('setFlashOverlay', 'set-flash-active', 350);
             const delayMs = state.randomEnabled
@@ -1234,50 +1086,29 @@
       }
 
       async function requestMaxFpsStream() {
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         let selectedDeviceId = null;
         if (state.facingMode === 'environment' && navigator.mediaDevices.enumerateDevices) {
           try {
             const devices = await navigator.mediaDevices.enumerateDevices();
-            const backCams = devices.filter(
-              (d) => d.kind === 'videoinput' && /back|rear|arka/i.test(d.label || '')
-            );
-            const mainBack = backCams.find(
-              (d) => !/ultra|wide angle|macro|tele|dual|triple/i.test(d.label || '')
-            ) || backCams[0];
+            const backCams = devices.filter((d) => d.kind === 'videoinput' && /back|rear|arka/i.test(d.label || ''));
+            const mainBack = backCams.find((d) => !/ultra|wide angle|macro|tele|dual|triple/i.test(d.label || '')) || backCams[0];
             if (mainBack && mainBack.deviceId) selectedDeviceId = mainBack.deviceId;
           } catch (_) {}
         }
-
-        const videoConstraints = {
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-          frameRate: isIOS ? { ideal: 60, max: 60 } : { ideal: 120, max: 120 }
-        };
-
+        const videoConstraints = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: isIOS ? { ideal: 60, max: 60 } : { ideal: 120, max: 120 } };
         if (selectedDeviceId) videoConstraints.deviceId = { exact: selectedDeviceId };
         else videoConstraints.facingMode = { ideal: state.facingMode };
 
-        let stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
         const track = stream.getVideoTracks && stream.getVideoTracks()[0];
-
         if (track && typeof track.getCapabilities === 'function') {
           const caps = track.getCapabilities();
           const advanced = {};
-          if (!isIOS) {
-            const maxCap = Math.round((caps && caps.frameRate && caps.frameRate.max) || 0);
-            if (maxCap >= 60) advanced.frameRate = { ideal: maxCap, max: maxCap };
-          }
-          if (caps && Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
-            advanced.focusMode = 'continuous';
-          }
-          if (Object.keys(advanced).length > 0) {
-            try { await track.applyConstraints(advanced); } catch (_) {}
-          }
+          if (!isIOS) { const maxCap = Math.round((caps && caps.frameRate && caps.frameRate.max) || 0); if (maxCap >= 60) advanced.frameRate = { ideal: maxCap, max: maxCap }; }
+          if (caps && Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) advanced.focusMode = 'continuous';
+          if (Object.keys(advanced).length > 0) { try { await track.applyConstraints(advanced); } catch (_) {} }
         }
-
         const settings = track && typeof track.getSettings === 'function' ? track.getSettings() : {};
         state.actualFps = settings.frameRate ? Math.round(settings.frameRate) : null;
         return stream;
@@ -1285,9 +1116,7 @@
 
       async function startCamera() {
         ensureAudio();
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showToast('Kamera API kapalı. Sadece Ses Modu aktif.', 'warning'); return;
-        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showToast('Kamera API kapalı. Sadece Ses Modu aktif.', 'warning'); return; }
         try {
           if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
           mediaStream = await requestMaxFpsStream();
@@ -1317,9 +1146,7 @@
         if (!f) return;
         if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
         state.lastHoldDurationSec = null; state.reactionMs = null; state.reactionPart = null;
-        currentClipBlob = f;
-        currentClipMime = f.type || 'video/mp4';
-        currentClipUrl = URL.createObjectURL(f);
+        currentClipBlob = f; currentClipMime = f.type || 'video/mp4'; currentClipUrl = URL.createObjectURL(f);
         openModal(currentClipUrl, f.name, false);
       };
 
@@ -1330,33 +1157,23 @@
       byId('modalSaveBtn').onclick = saveCurrentClip;
       byId('modalCloseBtn').onclick = closeModal;
       byId('modalRepeatBtn').onclick = () => { closeModal(); startSeq(); };
-      byId('modalPlayPauseBtn').onclick = () => { const v = byId('replayVideo'); if (v.paused) v.play().catch(() => {}); else v.pause(); };
+      byId('modalPlayPauseBtn').onclick = () => {
+        const v = byId('replayVideo');
+        if (state.freezeActive) { clearFreeze(); v.play().catch(() => {}); return; }
+        if (v.paused) v.play().catch(() => {}); else v.pause();
+      };
 
-      byId('framePrevBtn').onclick = () => {
-        const v = byId('replayVideo'); v.pause();
-        v.currentTime = Math.max(0, v.currentTime - 1 / 30); lastSentTime = -1;
-      };
-      byId('frameNextBtn').onclick = () => {
-        const v = byId('replayVideo'); v.pause();
-        v.currentTime = Math.min(isNaN(v.duration) ? 0 : v.duration, v.currentTime + 1 / 30); lastSentTime = -1;
-      };
+      byId('framePrevBtn').onclick = () => { clearFreeze(); const v = byId('replayVideo'); v.pause(); v.currentTime = Math.max(0, v.currentTime - 1 / 30); lastSentTime = -1; };
+      byId('frameNextBtn').onclick = () => { clearFreeze(); const v = byId('replayVideo'); v.pause(); v.currentTime = Math.min(isNaN(v.duration) ? 0 : v.duration, v.currentTime + 1 / 30); lastSentTime = -1; };
 
       const toggleAnalyze = () => { state.poseOverlayEnabled = !state.poseOverlayEnabled; syncAnalyzeUI(); };
       byId('liveAnalyzeToggleBtn').onclick = toggleAnalyze;
       byId('modalAnalyzeToggleBtn').onclick = toggleAnalyze;
 
       byId('modalManualBtn').onclick = () => {
-        state.manualMode = !state.manualMode;
-        state.manualPoints = [];
-        if (state.manualMode) {
-          state.poseOverlayEnabled = true; syncAnalyzeUI();
-          byId('replayPoseCanvas').classList.add('manual-active');
-          byId('manualHintPill').classList.remove('hidden');
-        } else {
-          byId('replayPoseCanvas').classList.remove('manual-active');
-          byId('manualHintPill').classList.add('hidden');
-          lastSentTime = -1;
-        }
+        clearFreeze(); state.manualMode = !state.manualMode; state.manualPoints = [];
+        if (state.manualMode) { state.poseOverlayEnabled = true; syncAnalyzeUI(); byId('replayPoseCanvas').classList.add('manual-active'); byId('manualHintPill').classList.remove('hidden'); }
+        else { byId('replayPoseCanvas').classList.remove('manual-active'); byId('manualHintPill').classList.add('hidden'); lastSentTime = -1; }
       };
 
       byId('replayPoseCanvas').onclick = (e) => {
@@ -1373,8 +1190,15 @@
 
       document.querySelectorAll('.phase-opt').forEach((b) => b.onclick = () => {
         state.phaseMode = b.dataset.phase;
-        if (state.phaseMode !== 'auto') state.phaseKey = state.phaseMode;
-        updatePhaseUI();
+        if (state.phaseMode !== 'auto') {
+          state.phaseKey = state.phaseMode;
+          updatePhaseUI();
+          const t = PHASE_TARGETS[state.phaseMode];
+          if (t && t.freezeSec > 0 && state.poseOverlayEnabled) triggerFreezeForPhase(state.phaseMode, t.freezeSec);
+        } else {
+          clearFreeze();
+          updatePhaseUI();
+        }
       });
 
       byId('prepInput').oninput = (e) => { state.prepSeconds = Number(e.target.value); byId('prepVal').textContent = state.prepSeconds + ' sn'; };
@@ -1423,6 +1247,7 @@
           state.prevReplayTime = rv.currentTime; lastSentTime = -1;
         });
         rv.addEventListener('timeupdate', () => {
+          if (state.freezeActive) return;
           if (rv.currentTime < state.prevReplayTime - 0.2) resetPhaseTracker();
           state.prevReplayTime = rv.currentTime;
           if (rv.duration > 0) {
@@ -1431,7 +1256,7 @@
             byId('modalTotalTime').textContent = rv.duration.toFixed(1);
           }
         });
-        byId('modalScrubber').oninput = (e) => { if (rv.duration > 0) rv.currentTime = (Number(e.target.value) / 100) * rv.duration; };
+        byId('modalScrubber').oninput = (e) => { clearFreeze(); if (rv.duration > 0) rv.currentTime = (Number(e.target.value) / 100) * rv.duration; };
       }
 
       syncAnalyzeUI();
