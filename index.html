@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.20 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.21 • 31.12</p>
         </div>
       </div>
 
@@ -285,7 +285,6 @@
           <span id="replayReactionPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-xs font-extrabold tabular-nums">Reaksiyon: ~0 ms</span>
         </div>
         <span id="replayFilePill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-[11px] font-bold truncate max-w-full">video.mp4</span>
-        <!-- Tek satırlık sade duraklama/faz rozeti (sadece freeze sırasında görünür) -->
         <span id="freezePill" class="hidden px-3 py-1 rounded-full bg-black/85 border border-emerald-400/60 text-white text-xs font-black tabular-nums">HZR · 1.0s</span>
         <span id="manualHintPill" class="hidden px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold">Manuel: Omuz → Kalça → Diz dokun</span>
       </div>
@@ -337,7 +336,6 @@
     (function () {
       const COLORS = { green: '#10b981', yellow: '#f59e0b', red: '#ef4444' };
 
-      // Duraklama süreleri (sn): Hazır -> 1 sn, Adım 1..4+ -> 2 sn
       const PHASE_TARGETS = {
         kurulum: { name: 'Kurulum', short: 'KRL', torsoMin: 18, torsoMax: 48, torsoTol: 9, extMin: 0, extIdeal: 0, checkExt: false, armMin: 120, armMax: 180, armTol: 15, checkHeel: false, freezeSec: 0 },
         hazir:   { name: 'Hazır',   short: 'HZR', torsoMin: 20, torsoMax: 52, torsoTol: 9, extMin: 0, extIdeal: 0, checkExt: false, armMin: 125, armMax: 180, armTol: 15, checkHeel: false, freezeSec: 1.0 },
@@ -357,11 +355,13 @@
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
         phaseMode: 'auto', phaseKey: 'kurulum',
         baseHipY: null, baseHipX: null, prevShoulderX: null,
-        frontFoot: null, activeDriveFoot: null, awaitingGroundContact: false,
-        peakAnkleY: 0, lastAnkleY: 0, lastStepTime: 0, prevReplayTime: 0,
+        prevHipX: null, prevHipTime: 0, runDir: 0, launched: false,
+        frontFoot: null, activeDriveFoot: null,
+        flightStarted: false, flightPeakY: 1, flightStartTime: 0,
+        extPeakDeg: 0, stepConfirmCount: 0,
+        lastStepTime: 0, prevReplayTime: 0,
         shotPerfMs: null, trackedHandIdx: null, trackedHandName: null,
         baselineHand: null, reactionMs: null, reactionPart: null,
-        // Kritik an duraklama (freeze-frame) durumu
         freezeActive: false, freezePhase: null, freezeUntilMs: 0, freezeTriggered: {}
       };
 
@@ -637,8 +637,11 @@
         clearFreeze();
         state.phaseKey = 'kurulum';
         state.baseHipY = null; state.baseHipX = null; state.prevShoulderX = null;
-        state.frontFoot = null; state.activeDriveFoot = null; state.awaitingGroundContact = false;
-        state.peakAnkleY = 0; state.lastAnkleY = 0; state.lastStepTime = 0;
+        state.prevHipX = null; state.prevHipTime = 0; state.runDir = 0; state.launched = false;
+        state.frontFoot = null; state.activeDriveFoot = null;
+        state.flightStarted = false; state.flightPeakY = 1; state.flightStartTime = 0;
+        state.extPeakDeg = 0; state.stepConfirmCount = 0;
+        state.lastStepTime = 0;
         state.freezeTriggered = {};
         updatePhaseUI();
       }
@@ -701,25 +704,38 @@
         }
       }
 
-      function updateAutoPhase(leftAnkle, rightAnkle, shoulder, hip, videoTime, isReplay) {
-        if (!state.poseOverlayEnabled || state.phaseMode !== 'auto' || !leftAnkle || !rightAnkle || !hip) return;
-        if (videoTime < state.lastStepTime) { resetPhaseTracker(); return; }
-        if (state.baseHipY === null) state.baseHipY = hip.y;
-        if (state.baseHipX === null) state.baseHipX = hip.x;
+      function updateAutoPhase(lm, videoTime, isReplay) {
+        if (!state.poseOverlayEnabled || state.phaseMode !== 'auto' || !lm || lm.length < 29) return;
+        const leftAnkle = lm[27], rightAnkle = lm[28];
+        const leftKnee = lm[25], rightKnee = lm[26];
+        const leftHip = lm[23], rightHip = lm[24];
+        const leftSh = lm[11], rightSh = lm[12];
+        if (!leftAnkle || !rightAnkle || !leftHip || !rightHip) return;
 
-        let dir = 0;
+        if (videoTime < state.lastStepTime - 0.15) { resetPhaseTracker(); return; }
+
+        const hip = { x: (leftHip.x + rightHip.x) / 2, y: (leftHip.y + rightHip.y) / 2 };
+        const shoulder = (leftSh && rightSh)
+          ? { x: (leftSh.x + rightSh.x) / 2, y: (leftSh.y + rightSh.y) / 2 }
+          : (leftSh || rightSh);
+
+        if (state.baseHipY === null) { state.baseHipY = hip.y; state.baseHipX = hip.x; }
+
+        let dir = state.runDir || 0;
         if (shoulder && state.prevShoulderX !== null) {
-          const dx = shoulder.x - state.prevShoulderX;
-          if (Math.abs(dx) > 0.004) dir = dx > 0 ? 1 : -1;
+          const sdx = shoulder.x - state.prevShoulderX;
+          if (Math.abs(sdx) > 0.012) dir = sdx > 0 ? 1 : -1;
         }
         if (shoulder) state.prevShoulderX = shoulder.x;
         if (!dir && shoulder) dir = shoulder.x >= hip.x ? 1 : -1;
+        state.runDir = dir;
 
-        if (!state.frontFoot && (state.phaseKey === 'kurulum' || state.phaseKey === 'hazir')) {
-          const leftAhead = dir === 1 ? leftAnkle.x > rightAnkle.x : leftAnkle.x < rightAnkle.x;
-          state.frontFoot = leftAhead ? 'left' : 'right';
-          state.activeDriveFoot = leftAhead ? 'right' : 'left';
+        let hipSpeed = 0;
+        if (state.prevHipX !== null && videoTime > state.prevHipTime) {
+          hipSpeed = Math.abs(hip.x - state.prevHipX) / Math.max(0.016, videoTime - state.prevHipTime);
         }
+        state.prevHipX = hip.x;
+        state.prevHipTime = videoTime;
 
         const maybeFreeze = (key) => {
           if (!isReplay || state.freezeActive || state.freezeTriggered[key]) return;
@@ -730,37 +746,86 @@
           }
         };
 
-        if (state.phaseKey === 'kurulum' && (state.baseHipY - hip.y) > 0.045 && (videoTime - state.lastStepTime) > 0.12) {
-          state.phaseKey = 'hazir'; state.lastStepTime = videoTime; updatePhaseUI();
-          maybeFreeze('hazir'); return;
+        if (state.phaseKey === 'kurulum' && (state.baseHipY - hip.y) > 0.06 && hipSpeed < 0.25) {
+          state.phaseKey = 'hazir';
+          state.lastStepTime = videoTime;
+          updatePhaseUI();
+          maybeFreeze('hazir');
+          return;
         }
-        if (state.phaseKey === 'hazir' && Math.abs(hip.x - state.baseHipX) > 0.055 && (videoTime - state.lastStepTime) > 0.12) {
-          state.phaseKey = 'cikis'; state.lastStepTime = videoTime; updatePhaseUI();
-          maybeFreeze('cikis'); return;
+
+        if (!state.launched) {
+          const movedFromBlock = Math.abs(hip.x - state.baseHipX) > 0.09 && hipSpeed > 0.22;
+          if (movedFromBlock && (videoTime - state.lastStepTime) > 0.25) {
+            state.launched = true;
+            const leftAhead = dir === 1 ? leftAnkle.x > rightAnkle.x : leftAnkle.x < rightAnkle.x;
+            state.frontFoot = leftAhead ? 'left' : 'right';
+            state.activeDriveFoot = leftAhead ? 'right' : 'left';
+            state.phaseKey = 'cikis';
+            state.lastStepTime = videoTime;
+            updatePhaseUI();
+            maybeFreeze('cikis');
+          }
+          return;
         }
-        if (!state.activeDriveFoot) return;
 
-        const swingA = state.activeDriveFoot === 'left' ? leftAnkle : rightAnkle;
-        const stanceA = state.activeDriveFoot === 'left' ? rightAnkle : leftAnkle;
-        const passed = dir === 1 ? swingA.x > stanceA.x + 0.015 : swingA.x < stanceA.x - 0.015;
+        const driveHip = state.activeDriveFoot === 'left' ? leftHip : rightHip;
+        const driveKnee = state.activeDriveFoot === 'left' ? leftKnee : rightKnee;
+        const driveAnkle = state.activeDriveFoot === 'left' ? leftAnkle : rightAnkle;
+        const stanceAnkle = state.activeDriveFoot === 'left' ? rightAnkle : leftAnkle;
+        const driveExtDeg = computeAngleDeg(driveHip, driveKnee, driveAnkle);
 
-        if (!state.awaitingGroundContact) {
-          if (passed && (videoTime - state.lastStepTime) > 0.16) {
-            state.awaitingGroundContact = true; state.peakAnkleY = swingA.y; state.lastAnkleY = swingA.y;
+        if (state.phaseKey === 'cikis') {
+          if (driveExtDeg >= 158) {
+            state.stepConfirmCount += 1;
+            if (driveExtDeg > state.extPeakDeg) state.extPeakDeg = driveExtDeg;
+          } else if (state.extPeakDeg >= 158 && driveExtDeg < state.extPeakDeg - 8 && state.stepConfirmCount >= 2) {
+            state.phaseKey = '1';
+            state.lastStepTime = videoTime;
+            state.stepConfirmCount = 0;
+            state.flightStarted = false;
+            state.flightPeakY = 1;
+            state.activeDriveFoot = state.activeDriveFoot === 'left' ? 'right' : 'left';
+            updatePhaseUI();
+            maybeFreeze('1');
+            return;
+          } else {
+            state.stepConfirmCount = 0;
+          }
+        }
+
+        const swingKnee = state.activeDriveFoot === 'left' ? leftKnee : rightKnee;
+        const swingAnkle = state.activeDriveFoot === 'left' ? leftAnkle : rightAnkle;
+        const kneeForward = dir === 1 ? swingKnee.x > hip.x + 0.02 : swingKnee.x < hip.x - 0.02;
+        const ankleLifted = (stanceAnkle.y - swingAnkle.y) > 0.04;
+
+        if (!state.flightStarted) {
+          if (kneeForward && ankleLifted && (videoTime - state.lastStepTime) > 0.14) {
+            state.flightStarted = true;
+            state.flightStartTime = videoTime;
+            state.flightPeakY = swingAnkle.y;
           }
         } else {
-          if (swingA.y > state.peakAnkleY) state.peakAnkleY = swingA.y;
-          const nearGround = swingA.y >= stanceA.y - 0.045;
-          const stopped = swingA.y <= state.lastAnkleY + 0.002 && (state.peakAnkleY - stanceA.y) > -0.05;
-          if (nearGround && stopped && (videoTime - state.lastStepTime) > 0.16) {
-            const idx = PHASE_ORDER.indexOf(state.phaseKey);
-            state.phaseKey = idx >= 2 && idx < PHASE_ORDER.length - 1 ? PHASE_ORDER[idx + 1] : '1';
-            state.lastStepTime = videoTime; state.awaitingGroundContact = false;
-            state.activeDriveFoot = state.activeDriveFoot === 'left' ? 'right' : 'left';
-            state.peakAnkleY = 0; updatePhaseUI();
-            maybeFreeze(state.phaseKey);
+          if (swingAnkle.y < state.flightPeakY) state.flightPeakY = swingAnkle.y;
+          const airTime = videoTime - state.flightStartTime;
+          const touchedDown = swingAnkle.y >= stanceAnkle.y - 0.025 && airTime >= 0.12;
+          if (touchedDown) {
+            state.stepConfirmCount += 1;
+            if (state.stepConfirmCount >= 2) {
+              const idx = PHASE_ORDER.indexOf(state.phaseKey);
+              const nextKey = idx >= 3 && idx < PHASE_ORDER.length - 1 ? PHASE_ORDER[idx + 1] : '2';
+              state.phaseKey = nextKey;
+              state.lastStepTime = videoTime;
+              state.flightStarted = false;
+              state.stepConfirmCount = 0;
+              state.extPeakDeg = 0;
+              state.activeDriveFoot = state.activeDriveFoot === 'left' ? 'right' : 'left';
+              updatePhaseUI();
+              maybeFreeze(nextKey);
+            }
+          } else {
+            state.stepConfirmCount = 0;
           }
-          state.lastAnkleY = swingA.y;
         }
       }
 
@@ -887,8 +952,7 @@
             const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
             const vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
             if (vid && state.poseOverlayEnabled && state.phaseMode === 'auto' && !state.freezeActive) {
-              const lm = lastLandmarks, leftStance = lm[27].y >= lm[28].y;
-              updateAutoPhase(lm[27], lm[28], leftStance ? lm[11] : lm[12], leftStance ? lm[23] : lm[24], vid.currentTime || 0, modalOpen);
+              updateAutoPhase(lastLandmarks, vid.currentTime || 0, modalOpen);
             }
           });
           poseInstance = pose;
@@ -934,7 +998,6 @@
             }
           }
 
-          // Tekrar oynatırken çizgiler sadece duraklama anında (veya manuel modda) görünür
           if (!modalOpen && state.poseOverlayEnabled && lastLandmarks && canvas && vid) {
             drawReferenceStyleOverlay(canvas, vid, lastLandmarks);
           } else if (modalOpen && canvas && !state.manualMode) {
