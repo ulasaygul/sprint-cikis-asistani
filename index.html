@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.31 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.32 • 31.12</p>
         </div>
       </div>
 
@@ -355,13 +355,14 @@
         step1PeakTime: 0,
         step1PeakLandmarks: null,
         step1DropCount: 0,
-        // İlk 3 adım yüksek topuk yakalama (iz çizgisi yok, sadece eşik aşımında 2 sn durdur + nokta)
+        // Ayak bazlı dönüşümlü yüksek topuk yakalama (koşucu ekranda olduğu sürece)
         groundY: null,
-        stepCount: 0,
-        inSwing: false,
-        swingPeakCm: 0,
-        swingPeakPt: null,
-        swingPeakTime: 0,
+        focusFoot: null, // 'left' | 'right' | null
+        feet: {
+          left:  { locked: false, active: false, peakCm: 0, peakPt: null, peakTime: 0 },
+          right: { locked: false, active: false, peakCm: 0, peakPt: null, peakTime: 0 }
+        },
+        alertCounter: 0,
         highHeelAlerts: [],
         seekingToPeak: false,
         prevReplayTime: 0,
@@ -686,20 +687,20 @@
         state.step1PeakLandmarks = null;
         state.step1DropCount = 0;
         state.groundY = null;
-        state.stepCount = 0;
-        state.inSwing = false;
-        state.swingPeakCm = 0;
-        state.swingPeakPt = null;
-        state.swingPeakTime = 0;
+        state.focusFoot = null;
+        state.feet.left = { locked: false, active: false, peakCm: 0, peakPt: null, peakTime: 0 };
+        state.feet.right = { locked: false, active: false, peakCm: 0, peakPt: null, peakTime: 0 };
+        state.alertCounter = 0;
         state.highHeelAlerts = [];
         updatePhaseUI();
       }
 
       function updatePhaseUI() {
         if (byId('phaseNotePill')) {
+          const focusTxt = state.focusFoot ? (state.focusFoot === 'left' ? 'Odak: Sol' : 'Odak: Sağ') : 'Odak: İki Ayak';
           byId('phaseNotePill').textContent = state.highHeelAlerts.length
-            ? 'Yüksek Topuk: ' + state.highHeelAlerts.map((a) => 'A' + a.stepIdx + ' +' + a.cm + 'cm').join(', ')
-            : '180° Ext · 45° Gövde · 10cm Topuk';
+            ? focusTxt + ' · ' + state.highHeelAlerts.slice(-2).map((a) => a.footLabel + ' +' + a.cm + 'cm').join(', ')
+            : '180° Ext · 45° Gövde · ' + focusTxt;
         }
         document.querySelectorAll('.phase-opt').forEach((b) => {
           const active = b.dataset.phase === state.phaseMode;
@@ -755,48 +756,76 @@
         }
       }
 
-      // İlk 3 adımda: çizgi yok, sadece topuk 10 cm üstüne çıkarsa o anı 2 sn durdur + kırmızı nokta
-      function trackFirstThreeStepsHeel(lm, videoTime) {
-        if (!lm || lm.length < 29 || state.stepCount >= 3 || state.freezeActive) return;
+      // Koşucu ekranda olduğu sürece, dönüşümlü ayak odaklı yüksek topuk yakalama
+      function trackAlternatingHeels(lm, videoTime) {
+        if (!lm || lm.length < 29 || state.freezeActive) return;
         const lAn = lm[27], rAn = lm[28];
-        if (!lAn || !rAn) return;
+        const lVis = typeof lAn.visibility === 'number' ? lAn.visibility : 1;
+        const rVis = typeof rAn.visibility === 'number' ? rAn.visibility : 1;
+        if (lVis < 0.25 && rVis < 0.25) return;
 
         const maxAnY = Math.max(lAn.y, rAn.y);
         if (state.groundY === null) state.groundY = maxAnY;
-        else state.groundY = Math.max(state.groundY * 0.85 + maxAnY * 0.15, maxAnY);
+        else state.groundY = Math.max(state.groundY * 0.88 + maxAnY * 0.12, maxAnY);
 
-        const swingAn = lAn.y < rAn.y ? lAn : rAn;
-        const liftNorm = Math.max(0, state.groundY - swingAn.y);
-        const estCm = Math.round((liftNorm / HEEL_LIMIT_NORM) * HEEL_LIMIT_CM);
-        const overLimit = liftNorm > HEEL_LIMIT_NORM;
+        const entries = [
+          { key: 'left',  label: 'SOL', lm: lAn, vis: lVis },
+          { key: 'right', label: 'SAĞ', lm: rAn, vis: rVis }
+        ];
 
-        if (!state.inSwing && overLimit) {
-          state.inSwing = true;
-          state.stepCount = Math.min(3, state.stepCount + 1);
-          state.swingPeakCm = estCm;
-          state.swingPeakPt = { x: swingAn.x, y: swingAn.y };
-          state.swingPeakTime = videoTime;
-        } else if (state.inSwing) {
-          if (estCm > state.swingPeakCm) {
-            state.swingPeakCm = estCm;
-            state.swingPeakPt = { x: swingAn.x, y: swingAn.y };
-            state.swingPeakTime = videoTime;
-          }
+        for (const e of entries) {
+          if (e.vis < 0.25) continue;
+          const f = state.feet[e.key];
+          const liftNorm = Math.max(0, state.groundY - e.lm.y);
+          const estCm = Math.round((liftNorm / HEEL_LIMIT_NORM) * HEEL_LIMIT_CM);
+          const overLimit = liftNorm > HEEL_LIMIT_NORM;
+
+          // Ayak yere indiğinde kilidini aç
           if (liftNorm < HEEL_LIMIT_NORM * 0.45) {
-            if (state.swingPeakCm > HEEL_LIMIT_CM && state.swingPeakPt) {
+            f.locked = false;
+            f.active = false;
+            f.peakCm = 0;
+            f.peakPt = null;
+            continue;
+          }
+
+          // Eğer odak başka ayaktaysa ve bu ayak kilitliyse atla
+          if (state.focusFoot && state.focusFoot !== e.key && f.locked) continue;
+
+          if (overLimit && !f.locked) {
+            if (!f.active) {
+              f.active = true;
+              f.peakCm = estCm;
+              f.peakPt = { x: e.lm.x, y: e.lm.y };
+              f.peakTime = videoTime;
+            } else if (estCm > f.peakCm) {
+              f.peakCm = estCm;
+              f.peakPt = { x: e.lm.x, y: e.lm.y };
+              f.peakTime = videoTime;
+            }
+
+            // Bu ayağı 1 kez yakala, kilitle ve odağı diğer ayağa devret
+            if (f.peakCm > HEEL_LIMIT_CM && f.peakPt) {
+              const otherKey = e.key === 'left' ? 'right' : 'left';
+              f.locked = true;
+              f.active = false;
+              state.feet[otherKey].locked = false; // Diğer ayağın kilidini aç ki yükselirse yakalasın
+              state.focusFoot = otherKey;
+              state.alertCounter += 1;
+
               const alertObj = {
-                stepIdx: state.stepCount,
-                x: state.swingPeakPt.x,
-                y: state.swingPeakPt.y,
-                cm: state.swingPeakCm
+                id: state.alertCounter,
+                foot: e.key,
+                footLabel: e.label,
+                x: f.peakPt.x,
+                y: f.peakPt.y,
+                cm: f.peakCm
               };
               state.highHeelAlerts.push(alertObj);
               updatePhaseUI();
-              triggerFreeze('heel', 'A' + alertObj.stepIdx + ' YÜKSEK TOPUK +' + alertObj.cm + 'cm', state.swingPeakTime, alertObj);
+              triggerFreeze('heel', e.label + ' TOPUK +' + alertObj.cm + 'cm', f.peakTime, alertObj);
+              return;
             }
-            state.inSwing = false;
-            state.swingPeakCm = 0;
-            state.swingPeakPt = null;
           }
         }
       }
@@ -837,9 +866,8 @@
           }
         }
 
-        // 1. adım yakalandıktan sonra (veya paralel) ilk 3 adımda yüksek topuk kontrolü
         if (state.step1Captured) {
-          trackFirstThreeStepsHeel(lm, videoTime);
+          trackAlternatingHeels(lm, videoTime);
         }
       }
 
@@ -851,7 +879,7 @@
         const r = getVideoRenderRect(canvas, video);
         const p = { x: r.x + alertObj.x * r.w, y: r.y + alertObj.y * r.h };
         drawJointDot(ctx, p.x, p.y, COLORS.red, 10);
-        drawAngleTag(ctx, canvas, p.x, p.y, 'A' + alertObj.stepIdx + ' +' + alertObj.cm + 'cm', COLORS.red);
+        drawAngleTag(ctx, canvas, p.x, p.y, alertObj.footLabel + ' +' + alertObj.cm + 'cm', COLORS.red);
       }
 
       function drawStep1Overlay(canvas, video, lm) {
