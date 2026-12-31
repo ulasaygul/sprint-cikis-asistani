@@ -21,8 +21,8 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    @keyframes startFlash { 0% { opacity: 0.92; } 100% { opacity: 0; } }
-    .flash-active { animation: startFlash 0.30s ease-out forwards; }
+    @keyframes startFlash { 0% { opacity: 0.96; } 100% { opacity: 0; } }
+    .flash-active { animation: startFlash 0.25s ease-out forwards; }
 
     @keyframes setFlash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
     .set-flash-active { animation: setFlash 0.35s ease-out forwards; }
@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.37 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.41 • 31.12</p>
         </div>
       </div>
 
@@ -135,7 +135,7 @@
         <span id="liveAnalyzeLabel">Analiz: Açık</span>
       </button>
 
-      <div id="flashOverlay" class="pointer-events-none hidden absolute inset-0 bg-emerald-300 z-30"></div>
+      <div id="flashOverlay" class="pointer-events-none hidden absolute inset-0 bg-white z-30"></div>
       <div id="setFlashOverlay" class="pointer-events-none hidden absolute inset-0 bg-amber-400 z-20"></div>
 
       <div id="cameraPlaceholder" class="absolute inset-0 bg-[#151c28]/95 flex flex-col items-center justify-center p-4 text-center z-10">
@@ -189,21 +189,27 @@
       <button id="stopBtn" type="button" class="hidden w-full py-4 rounded-2xl bg-red-600 text-white font-black text-lg tracking-wider uppercase shadow-lg active:scale-[0.98] transition">
         ■ DURDUR
       </button>
+
+      <button id="calibrationRecBtn" type="button" class="w-full py-3 rounded-2xl bg-amber-500/15 border border-amber-400/60 text-amber-200 font-extrabold text-xs tracking-wide active:scale-[0.99] transition">
+        ⚡ Kalibrasyon Kaydı (Ses + Flaş, 3 sn)
+      </button>
+
       <button id="uploadGalleryToolbarBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#151c28] border border-cyan-500/40 text-cyan-200 font-bold text-xs tracking-wide active:scale-[0.99] transition">
         Galeriden Video Yükle (Analiz Et)
       </button>
 
-      <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
+      <button id="tiltLeftBtn" type="button" aria-pressed="false" class="w-full py-3 rounded-2xl bg-[#151c28] border border-slate-700 text-slate-200 font-extrabold text-sm tracking-wide active:scale-[0.99] transition flex items-center justify-center gap-2">
+        <span>←</span>
+        <span>Yatır</span>
+      </button>
+
+      <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-1.5">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-200">Kamera / Sahne Yönü (Jiroskop)</span>
-          <span id="gyroReadout" class="text-[11px] font-extrabold text-cyan-300 tabular-nums">Oto (0°)</span>
+          <span class="text-xs font-bold text-slate-200">Kayıt Gecikmesi Düşümü</span>
+          <span id="lagVal" class="text-xs font-black text-cyan-300 tabular-nums">0 ms</span>
         </div>
-        <div class="grid grid-cols-4 gap-1.5">
-          <button type="button" data-roll="auto" class="roll-opt py-2 rounded-xl text-[11px] font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-200">Oto</button>
-          <button type="button" data-roll="0" class="roll-opt py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Dik 0°</button>
-          <button type="button" data-roll="90" class="roll-opt py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Yan +90°</button>
-          <button type="button" data-roll="-90" class="roll-opt py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Yan -90°</button>
-        </div>
+        <input id="lagInput" type="range" min="0" max="500" value="0" step="5" class="w-full" />
+        <span class="text-[10px] text-slate-400">Kalibrasyon klibinde flaş–ses farkını okuyup buraya gir; reaksiyon süresinden düşülür.</span>
       </div>
 
       <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 grid grid-cols-2 gap-3">
@@ -274,20 +280,11 @@
           <button type="button" data-sound="beep" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Bip</button>
         </div>
       </div>
-
-      <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
-        <span class="text-xs font-bold text-slate-200">Ağır Çekim Tekrar Hızı</span>
-        <div class="grid grid-cols-3 gap-1.5">
-          <button type="button" data-speed="0.25" class="speed-opt py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">0.25x</button>
-          <button type="button" data-speed="0.5" class="speed-opt py-2 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300">0.5x</button>
-          <button type="button" data-speed="1" class="speed-opt py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">1x</button>
-        </div>
-      </div>
     </section>
   </div>
 
   <div id="fullscreenReplayModal" role="dialog" aria-modal="true" aria-label="Ağır Çekim Tekrar">
-    <video id="replayVideo" playsinline loop muted class="w-full h-full object-contain bg-black"></video>
+    <video id="replayVideo" playsinline loop class="w-full h-full object-contain bg-black"></video>
     <canvas id="replayPoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-[5]"></canvas>
 
     <div class="pointer-events-none absolute top-0 left-0 right-0 flex items-start justify-between gap-2 p-3 z-10">
@@ -344,109 +341,49 @@
   <script>
     (function () {
       const COLORS = { green: '#10b981', yellow: '#f59e0b', red: '#ef4444' };
-
-      const TOL_GREEN = 10;
-      const TOL_YELLOW = 20;
-
-      const TARGET_EXT_DEG = 180;
-      const TARGET_GROUND_DEG = 45;
-      const FREEZE_DURATION_SEC = 2.0;
+      const TOL_GREEN = 10, TOL_YELLOW = 20, TARGET_EXT_DEG = 180, TARGET_GROUND_DEG = 45, FREEZE_DURATION_SEC = 2.0;
 
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
         soundType: 'gunshot', setCommandMode: 'hazir',
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
-        rollMode: 'auto',
-        gyroRollDeg: 0,
-        lockedRollDeg: null,
+        cameraLagMs: 0, calibrationClipMode: false,
+        tiltLeftActive: false,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
         phaseMode: 'auto',
-        step1Captured: false,
-        step1PeakScore: -999,
-        step1PeakTime: 0,
-        step1PeakLandmarks: null,
-        step1DropCount: 0,
-        seekingToPeak: false,
-        prevReplayTime: 0,
+        step1Captured: false, step1PeakScore: -999, step1PeakTime: 0, step1PeakLandmarks: null, step1DropCount: 0,
+        seekingToPeak: false, prevReplayTime: 0,
         shotPerfMs: null, trackedHandIdx: null, trackedHandName: null,
         baselineHand: null, reactionMs: null, reactionPart: null,
-        freezeActive: false,
-        freezeLabel: '',
-        freezeUntilMs: 0,
-        freezeLandmarks: null
+        freezeActive: false, freezeLabel: '', freezeUntilMs: 0, freezeLandmarks: null
       };
 
       const byId = (id) => document.getElementById(id);
-      let audioCtx = null, reverbBuffer = null, mediaStream = null, mediaRecorder = null, recordedChunks = [], currentClipBlob = null, currentClipMime = 'video/webm', currentClipUrl = null;
+      let audioCtx = null, reverbBuffer = null, audioDest = null, mediaStream = null, micStream = null, recorderStream = null;
+      let mediaRecorder = null, recordedChunks = [], currentClipBlob = null, currentClipMime = 'video/webm', currentClipUrl = null;
       let preRollTimer = null, prepTimer = null, holdTimer = null, recTimer = null, recStopTimer = null, freezeTimer = null;
       let poseInstance = null, poseLoading = false, poseBusy = false, rafId = null;
       let lastLandmarks = null, lastSentTime = -1, lastSendMs = 0;
 
-      function readScreenRollDeg() {
-        try {
-          const angle = (screen.orientation && typeof screen.orientation.angle === 'number')
-            ? screen.orientation.angle
-            : (typeof window.orientation === 'number' ? window.orientation : 0);
-          if (angle === 90) return 90;
-          if (angle === 270 || angle === -90) return -90;
-          return 0;
-        } catch (_) { return 0; }
-      }
-
-      function getActiveRollDeg() {
-        if (state.rollMode !== 'auto') return Number(state.rollMode) || 0;
-        if (state.lockedRollDeg !== null) return state.lockedRollDeg;
-        const scr = readScreenRollDeg();
-        return scr !== 0 ? scr : state.gyroRollDeg;
-      }
-
-      function updateGyroReadout() {
-        const el = byId('gyroReadout');
-        if (!el) return;
-        const deg = getActiveRollDeg();
-        const modeTxt = state.rollMode === 'auto' ? (state.lockedRollDeg !== null ? 'Kilit' : 'Oto') : 'Manuel';
-        const kindTxt = Math.abs(deg) === 90 ? 'Yan' : 'Dik';
-        el.textContent = modeTxt + ' · ' + kindTxt + ' (' + deg + '°)';
-      }
-
-      function bindGyroListeners() {
-        const onOrient = () => {
-          if (state.rollMode === 'auto' && state.lockedRollDeg === null) {
-            state.gyroRollDeg = readScreenRollDeg();
-            updateGyroReadout();
-          }
-        };
-        window.addEventListener('orientationchange', onOrient);
-        if (screen.orientation && screen.orientation.addEventListener) {
-          screen.orientation.addEventListener('change', onOrient);
-        }
-        window.addEventListener('deviceorientation', (e) => {
-          if (state.rollMode !== 'auto' || state.lockedRollDeg !== null) return;
-          const beta = typeof e.beta === 'number' ? e.beta : 0;
-          const gamma = typeof e.gamma === 'number' ? e.gamma : 0;
-          if (Math.abs(gamma) > 55 && Math.abs(beta) < 55) {
-            state.gyroRollDeg = gamma > 0 ? 90 : -90;
-          } else {
-            state.gyroRollDeg = 0;
-          }
-          updateGyroReadout();
-        });
+      function getActiveRollDeg() { return state.tiltLeftActive ? -90 : 0; }
+      function syncTiltButtonUI() {
+        const btn = byId('tiltLeftBtn');
+        if (!btn) return;
+        btn.setAttribute('aria-pressed', String(state.tiltLeftActive));
+        btn.className = state.tiltLeftActive
+          ? 'w-full py-3 rounded-2xl bg-cyan-500/20 border border-cyan-400 text-cyan-200 font-extrabold text-sm tracking-wide active:scale-[0.99] transition flex items-center justify-center gap-2'
+          : 'w-full py-3 rounded-2xl bg-[#151c28] border border-slate-700 text-slate-200 font-extrabold text-sm tracking-wide active:scale-[0.99] transition flex items-center justify-center gap-2';
       }
 
       function rotatePtToScene(pt, rollDeg) {
         if (!pt || !rollDeg) return pt;
-        const x = pt.x - 0.5;
-        const y = pt.y - 0.5;
-        if (rollDeg === 90) return { x: y + 0.5, y: -x + 0.5, z: pt.z, visibility: pt.visibility };
-        if (rollDeg === -90) return { x: -y + 0.5, y: x + 0.5, z: pt.z, visibility: pt.visibility };
-        return pt;
+        const x = pt.x - 0.5, y = pt.y - 0.5;
+        return rollDeg === -90 ? { x: -y + 0.5, y: x + 0.5, z: pt.z, visibility: pt.visibility } : pt;
       }
-
       function toSceneLandmarks(lm) {
         const roll = getActiveRollDeg();
-        if (!lm || !roll) return lm;
-        return lm.map((p) => rotatePtToScene(p, roll));
+        return (!lm || !roll) ? lm : lm.map((p) => rotatePtToScene(p, roll));
       }
 
       function showToast(msg, variant = 'info') {
@@ -463,7 +400,10 @@
         try {
           if (!audioCtx) {
             const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (Ctx) audioCtx = new Ctx();
+            if (Ctx) {
+              audioCtx = new Ctx();
+              audioDest = audioCtx.createMediaStreamDestination();
+            }
           }
           if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
           byId('audioDot').className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
@@ -471,97 +411,65 @@
         } catch (e) { showToast('Ses hatası: ' + e.message, 'warning'); }
       }
 
-      function makeSoftClipCurve(amount) {
-        const samples = 44100, curve = new Float32Array(samples), deg = Math.PI / 180;
-        for (let i = 0; i < samples; i++) {
-          const x = (i * 2) / samples - 1;
-          curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x));
-        }
-        return curve;
+      function connectAudioOut(node) {
+        if (!audioCtx) return;
+        node.connect(audioCtx.destination);
+        if (audioDest) node.connect(audioDest);
       }
 
+      function makeSoftClipCurve(amount) {
+        const samples = 44100, curve = new Float32Array(samples), deg = Math.PI / 180;
+        for (let i = 0; i < samples; i++) { const x = (i * 2) / samples - 1; curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x)); }
+        return curve;
+      }
       function getReverbBuffer(ctx) {
         if (reverbBuffer) return reverbBuffer;
         const len = Math.floor(ctx.sampleRate * 0.48), buf = ctx.createBuffer(2, len, ctx.sampleRate);
-        for (let ch = 0; ch < 2; ch++) {
-          const data = buf.getChannelData(ch);
-          for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.8);
-        }
-        reverbBuffer = buf;
-        return buf;
+        for (let ch = 0; ch < 2; ch++) { const data = buf.getChannelData(ch); for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.8); }
+        return (reverbBuffer = buf);
       }
 
       function playGunshot() {
-        ensureAudio();
-        if (!audioCtx) return;
+        ensureAudio(); if (!audioCtx) return;
         const now = audioCtx.currentTime;
-        const clipper = audioCtx.createWaveShaper();
-        clipper.curve = makeSoftClipCurve(34); clipper.oversample = '2x';
-        const comp = audioCtx.createDynamicsCompressor();
-        comp.threshold.setValueAtTime(-10, now); comp.ratio.setValueAtTime(12, now);
-        comp.attack.setValueAtTime(0.001, now); comp.release.setValueAtTime(0.11, now);
+        const clipper = audioCtx.createWaveShaper(); clipper.curve = makeSoftClipCurve(34); clipper.oversample = '2x';
+        const comp = audioCtx.createDynamicsCompressor(); comp.threshold.setValueAtTime(-10, now); comp.ratio.setValueAtTime(12, now);
         const master = audioCtx.createGain(); master.gain.setValueAtTime(1.5, now);
-        clipper.connect(comp); comp.connect(master); master.connect(audioCtx.destination);
+        clipper.connect(comp); comp.connect(master); connectAudioOut(master);
         const conv = audioCtx.createConvolver(); conv.buffer = getReverbBuffer(audioCtx);
-        const wet = audioCtx.createGain(); wet.gain.setValueAtTime(0.24, now);
-        conv.connect(wet); wet.connect(clipper);
-
-        const crackLen = Math.max(1, Math.floor(audioCtx.sampleRate * 0.02));
-        const crackBuf = audioCtx.createBuffer(1, crackLen, audioCtx.sampleRate);
-        const crackData = crackBuf.getChannelData(0);
+        const wet = audioCtx.createGain(); wet.gain.setValueAtTime(0.24, now); conv.connect(wet); wet.connect(clipper);
+        const crackLen = Math.max(1, Math.floor(audioCtx.sampleRate * 0.02)), crackBuf = audioCtx.createBuffer(1, crackLen, audioCtx.sampleRate), crackData = crackBuf.getChannelData(0);
         for (let i = 0; i < crackLen; i++) crackData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / crackLen, 1.8);
         const crack = audioCtx.createBufferSource(); crack.buffer = crackBuf;
         const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.setValueAtTime(1750, now);
         const cg = audioCtx.createGain(); cg.gain.setValueAtTime(1.9, now); cg.gain.exponentialRampToValueAtTime(0.01, now + 0.02);
         crack.connect(hp); hp.connect(cg); cg.connect(clipper); crack.start(now);
-
-        const blastLen = Math.floor(audioCtx.sampleRate * 0.20);
-        const blastBuf = audioCtx.createBuffer(1, blastLen, audioCtx.sampleRate);
-        const blastData = blastBuf.getChannelData(0);
+        const blastLen = Math.floor(audioCtx.sampleRate * 0.20), blastBuf = audioCtx.createBuffer(1, blastLen, audioCtx.sampleRate), blastData = blastBuf.getChannelData(0);
         for (let i = 0; i < blastLen; i++) blastData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / blastLen, 2.3);
         const blast = audioCtx.createBufferSource(); blast.buffer = blastBuf;
         const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(640, now); bp.Q.setValueAtTime(0.7, now);
         const bg = audioCtx.createGain(); bg.gain.setValueAtTime(1.8, now); bg.gain.exponentialRampToValueAtTime(0.005, now + 0.20);
         blast.connect(bp); bp.connect(bg); bp.connect(clipper); bp.connect(conv); blast.start(now);
-
-        const boom = audioCtx.createOscillator(); boom.type = 'triangle';
-        boom.frequency.setValueAtTime(210, now); boom.frequency.exponentialRampToValueAtTime(28, now + 0.16);
+        const boom = audioCtx.createOscillator(); boom.type = 'triangle'; boom.frequency.setValueAtTime(210, now); boom.frequency.exponentialRampToValueAtTime(28, now + 0.16);
         const boG = audioCtx.createGain(); boG.gain.setValueAtTime(1.9, now); boG.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
         boom.connect(boG); boG.connect(clipper); boom.start(now); boom.stop(now + 0.19);
-
-        const tailLen = Math.floor(audioCtx.sampleRate * 0.34);
-        const tailBuf = audioCtx.createBuffer(1, tailLen, audioCtx.sampleRate);
-        const tailData = tailBuf.getChannelData(0);
-        for (let i = 0; i < tailLen; i++) tailData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / tailLen, 1.9);
-        const tail = audioCtx.createBufferSource(); tail.buffer = tailBuf;
-        const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(2600, now); lp.frequency.exponentialRampToValueAtTime(280, now + 0.34);
-        const tg = audioCtx.createGain(); tg.gain.setValueAtTime(1.1, now); tg.gain.exponentialRampToValueAtTime(0.002, now + 0.34);
-        tail.connect(lp); lp.connect(tg); tg.connect(clipper); tg.connect(conv); tail.start(now);
       }
 
       function playWhistle() {
-        ensureAudio();
-        if (!audioCtx) return;
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator(), lfo = audioCtx.createOscillator(), lfoG = audioCtx.createGain(), g = audioCtx.createGain();
-        osc.type = 'sine'; osc.frequency.setValueAtTime(2850, now);
-        lfo.frequency.setValueAtTime(36, now); lfoG.gain.setValueAtTime(120, now);
+        ensureAudio(); if (!audioCtx) return;
+        const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), lfo = audioCtx.createOscillator(), lfoG = audioCtx.createGain(), g = audioCtx.createGain();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(2850, now); lfo.frequency.setValueAtTime(36, now); lfoG.gain.setValueAtTime(120, now);
         lfo.connect(lfoG); lfoG.connect(osc.frequency);
         g.gain.setValueAtTime(0.01, now); g.gain.linearRampToValueAtTime(0.85, now + 0.02); g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-        osc.connect(g); g.connect(audioCtx.destination);
-        lfo.start(now); osc.start(now); lfo.stop(now + 0.45); osc.stop(now + 0.45);
+        osc.connect(g); connectAudioOut(g); osc.start(now); osc.stop(now + 0.45); lfo.start(now); lfo.stop(now + 0.45);
       }
 
       function playBeep() {
-        ensureAudio();
-        if (!audioCtx) return;
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        ensureAudio(); if (!audioCtx) return;
+        const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), g = audioCtx.createGain();
         osc.type = 'square'; osc.frequency.setValueAtTime(1850, now);
         g.gain.setValueAtTime(0.01, now); g.gain.linearRampToValueAtTime(0.85, now + 0.01); g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-        osc.connect(g); g.connect(audioCtx.destination);
-        osc.start(now); osc.stop(now + 0.24);
+        osc.connect(g); connectAudioOut(g); osc.start(now); osc.stop(now + 0.24);
       }
 
       function playCommandVoice() {
@@ -573,8 +481,7 @@
             const u = new SpeechSynthesisUtterance(state.setCommandMode === 'set' ? 'Set!' : 'Dikkat!');
             u.lang = state.setCommandMode === 'set' ? 'en-US' : 'tr-TR';
             u.onerror = () => playBeep();
-            window.speechSynthesis.speak(u);
-            return;
+            window.speechSynthesis.speak(u); return;
           }
         } catch (_) {}
         playBeep();
@@ -586,98 +493,85 @@
         else playGunshot();
       }
 
+      async function triggerShotFlash() {
+        triggerFlash('flashOverlay', 'flash-active', 250);
+        const track = mediaStream && mediaStream.getVideoTracks && mediaStream.getVideoTracks()[0];
+        if (!track || typeof track.applyConstraints !== 'function') return;
+        try {
+          await track.applyConstraints({ advanced: [{ torch: true }] });
+          setTimeout(() => { track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); }, 220);
+        } catch (_) {}
+      }
+
       function triggerFlash(id, cls, ms) {
         const el = byId(id);
         if (!el) return;
-        el.classList.remove('hidden', cls);
-        void el.offsetWidth;
-        el.classList.add(cls);
+        el.classList.remove('hidden', cls); void el.offsetWidth; el.classList.add(cls);
         setTimeout(() => { el.classList.add('hidden'); el.classList.remove(cls); }, ms);
       }
 
       function getRecorderMime() {
         if (!window.MediaRecorder || typeof MediaRecorder.isTypeSupported !== 'function') return '';
-        const candidates = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
-        return candidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+        const c = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+        return c.find((m) => MediaRecorder.isTypeSupported(m)) || '';
       }
 
-      function buildClipFilename(mime) {
-        const d = new Date();
-        const pad = (n) => String(n).padStart(2, '0');
+      function buildClipFilename(mime, isCalib) {
+        const d = new Date(), pad = (n) => String(n).padStart(2, '0');
         const stamp = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '-' + pad(d.getHours()) + '-' + pad(d.getMinutes());
-        const ext = (mime || '').includes('mp4') ? 'mp4' : 'webm';
-        return 'sprint-cikis-' + stamp + '.' + ext;
+        const prefix = isCalib ? 'kalibrasyon-ses-flas-' : 'sprint-cikis-';
+        return prefix + stamp + '.' + ((mime || '').includes('mp4') ? 'mp4' : 'webm');
       }
 
       async function saveCurrentClip() {
         if (!currentClipBlob && !currentClipUrl) { showToast('Kaydedilecek video bulunamadı.', 'warning'); return; }
         const mime = currentClipMime || (currentClipBlob && currentClipBlob.type) || 'video/webm';
-        const fileName = buildClipFilename(mime);
+        const fileName = buildClipFilename(mime, state.calibrationClipMode);
         try {
           if (currentClipBlob && navigator.share && navigator.canShare) {
             const file = new File([currentClipBlob], fileName, { type: mime });
             if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Sprint Çıkış Videosu' }); return; }
           }
         } catch (err) { if (err && err.name === 'AbortError') return; }
-        const a = document.createElement('a');
-        a.href = currentClipUrl || URL.createObjectURL(currentClipBlob);
-        a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
-        showToast('Video indiriliyor: ' + fileName);
+        const a = document.createElement('a'); a.href = currentClipUrl || URL.createObjectURL(currentClipBlob); a.download = fileName;
+        document.body.appendChild(a); a.click(); a.remove(); showToast('Video indiriliyor: ' + fileName);
       }
 
       function syncCanvasToVideo(canvas, video) {
         if (!canvas || !video) return;
-        const rect = video.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const w = Math.max(1, Math.round(rect.width * dpr));
-        const h = Math.max(1, Math.round(rect.height * dpr));
+        const rect = video.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(1, Math.round(rect.width * dpr)), h = Math.max(1, Math.round(rect.height * dpr));
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       }
-
       function getVideoRenderRect(canvas, video) {
-        if (!canvas || !video || !video.videoWidth || !video.videoHeight) {
-          return { x: 0, y: 0, w: canvas ? canvas.width : 1, h: canvas ? canvas.height : 1 };
-        }
-        const cw = canvas.width, ch = canvas.height;
-        const vr = video.videoWidth / video.videoHeight, cr = cw / ch;
+        if (!canvas || !video || !video.videoWidth || !video.videoHeight) return { x: 0, y: 0, w: canvas ? canvas.width : 1, h: canvas ? canvas.height : 1 };
+        const cw = canvas.width, ch = canvas.height, vr = video.videoWidth / video.videoHeight, cr = cw / ch;
         let rw = cw, rh = ch, rx = 0, ry = 0;
-        if (vr > cr) { rh = cw / vr; ry = (ch - rh) / 2; }
-        else { rw = ch * vr; rx = (cw - rw) / 2; }
+        if (vr > cr) { rh = cw / vr; ry = (ch - rh) / 2; } else { rw = ch * vr; rx = (cw - rw) / 2; }
         return { x: rx, y: ry, w: rw, h: rh };
       }
 
       function computeAngleDeg(a, b, c) {
-        const abx = a.x - b.x, aby = a.y - b.y, cbx = c.x - b.x, cby = c.y - b.y;
-        const mag = Math.hypot(abx, aby) * Math.hypot(cbx, cby);
-        if (!mag) return 0;
-        return Math.round((Math.acos(Math.max(-1, Math.min(1, (abx * cbx + aby * cby) / mag))) * 180) / Math.PI);
+        const abx = a.x - b.x, aby = a.y - b.y, cbx = c.x - b.x, cby = c.y - b.y, mag = Math.hypot(abx, aby) * Math.hypot(cbx, cby);
+        return !mag ? 0 : Math.round((Math.acos(Math.max(-1, Math.min(1, (abx * cbx + aby * cby) / mag))) * 180) / Math.PI);
       }
-
       function computeGroundAngleDeg(shoulder, hip) {
-        const dx = Math.max(0.0001, Math.abs(shoulder.x - hip.x));
-        const dy = Math.max(0.0001, Math.abs(hip.y - shoulder.y));
-        return Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
+        return Math.round((Math.atan2(Math.max(0.0001, Math.abs(hip.y - shoulder.y)), Math.max(0.0001, Math.abs(shoulder.x - hip.x))) * 180) / Math.PI);
       }
-
       function rateAngleByTarget(value, ideal) {
         const diff = Math.abs(value - ideal);
-        if (diff <= TOL_GREEN) return COLORS.green;
-        if (diff <= TOL_YELLOW) return COLORS.yellow;
-        return COLORS.red;
+        return diff <= TOL_GREEN ? COLORS.green : (diff <= TOL_YELLOW ? COLORS.yellow : COLORS.red);
       }
 
       function drawJointDot(ctx, x, y, color, r) {
-        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fillStyle = color; ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
         ctx.lineWidth = Math.max(2, r * 0.35); ctx.strokeStyle = '#0b0f17'; ctx.stroke();
       }
-
       function drawAngleTag(ctx, canvas, x, y, text, color) {
         const fs = Math.max(12, Math.round(canvas.width * 0.023));
         ctx.font = '800 ' + fs + 'px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
         const w = ctx.measureText(text).width + 12, h = fs + 8;
-        const bx = Math.min(canvas.width - w - 6, Math.max(6, x + 10));
-        const by = Math.min(canvas.height - h - 6, Math.max(6, y - h / 2));
+        const bx = Math.min(canvas.width - w - 6, Math.max(6, x + 10)), by = Math.min(canvas.height - h - 6, Math.max(6, y - h / 2));
         ctx.fillStyle = 'rgba(11, 15, 23, 0.88)'; ctx.strokeStyle = color; ctx.lineWidth = 2;
         ctx.fillRect(bx, by, w, h); ctx.strokeRect(bx, by, w, h);
         ctx.fillStyle = '#f8fafc'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + 6, by + h / 2);
@@ -685,92 +579,50 @@
 
       function clearFreeze() {
         clearTimeout(freezeTimer); freezeTimer = null;
-        state.freezeActive = false;
-        state.freezeLabel = '';
-        state.freezeUntilMs = 0;
-        state.freezeLandmarks = null;
-        state.seekingToPeak = false;
-        const pill = byId('freezePill');
-        if (pill) pill.classList.add('hidden');
-        const c = byId('replayPoseCanvas');
-        if (c && !state.manualMode) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+        state.freezeActive = false; state.freezeLabel = ''; state.freezeUntilMs = 0; state.freezeLandmarks = null; state.seekingToPeak = false;
+        const pill = byId('freezePill'); if (pill) pill.classList.add('hidden');
+        const c = byId('replayPoseCanvas'); if (c && !state.manualMode) c.getContext('2d').clearRect(0, 0, c.width, c.height);
       }
 
       function triggerFreeze(label, peakTime, payload) {
-        const vid = byId('replayVideo');
-        if (!vid) return;
+        const vid = byId('replayVideo'); if (!vid) return;
         clearFreeze();
-        state.freezeActive = true;
-        state.freezeLabel = label;
-        state.freezeUntilMs = performance.now() + FREEZE_DURATION_SEC * 1000;
-        state.freezeLandmarks = payload || lastLandmarks;
+        state.freezeActive = true; state.freezeLabel = label; state.freezeUntilMs = performance.now() + FREEZE_DURATION_SEC * 1000; state.freezeLandmarks = payload || lastLandmarks;
         vid.pause();
-
-        const pill = byId('freezePill');
-        if (pill) {
-          pill.textContent = label + ' · ' + FREEZE_DURATION_SEC.toFixed(1) + 's';
-          pill.classList.remove('hidden');
-        }
-
-        const drawNow = () => {
-          const canvas = byId('replayPoseCanvas');
-          if (state.freezeLandmarks) drawStep1Overlay(canvas, vid, state.freezeLandmarks);
-        };
-
+        const pill = byId('freezePill'); if (pill) { pill.textContent = label + ' · ' + FREEZE_DURATION_SEC.toFixed(1) + 's'; pill.classList.remove('hidden'); }
+        const drawNow = () => { const canvas = byId('replayPoseCanvas'); if (state.freezeLandmarks) drawStep1Overlay(canvas, vid, state.freezeLandmarks); };
         if (typeof peakTime === 'number' && !isNaN(peakTime) && Math.abs((vid.currentTime || 0) - peakTime) > 0.015) {
           state.seekingToPeak = true;
-          const onSeeked = () => {
-            vid.removeEventListener('seeked', onSeeked);
-            state.seekingToPeak = false;
-            state.prevReplayTime = vid.currentTime;
-            drawNow();
-          };
+          const onSeeked = () => { vid.removeEventListener('seeked', onSeeked); state.seekingToPeak = false; state.prevReplayTime = vid.currentTime; drawNow(); };
           vid.addEventListener('seeked', onSeeked);
           try { vid.currentTime = peakTime; } catch (_) { state.seekingToPeak = false; drawNow(); }
-        } else {
-          drawNow();
-        }
-
-        freezeTimer = setTimeout(() => {
-          clearFreeze();
-          const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
-          if (modalOpen && vid.src) {
-            vid.playbackRate = state.playbackSpeed;
-            vid.play().catch(() => {});
-          }
-        }, FREEZE_DURATION_SEC * 1000);
+        } else drawNow();
+        freezeTimer = setTimeout(() => { clearFreeze(); const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open'); if (modalOpen && vid.src) { vid.playbackRate = state.playbackSpeed; vid.play().catch(() => {}); } }, FREEZE_DURATION_SEC * 1000);
       }
 
       function resetStep1Tracker() {
-        clearFreeze();
-        state.step1Captured = false;
-        state.step1PeakScore = -999;
-        state.step1PeakTime = 0;
-        state.step1PeakLandmarks = null;
-        state.step1DropCount = 0;
-        updatePhaseUI();
+        clearFreeze(); state.step1Captured = false; state.step1PeakScore = -999; state.step1PeakTime = 0; state.step1PeakLandmarks = null; state.step1DropCount = 0; updatePhaseUI();
       }
-
       function updatePhaseUI() {
-        const deg = getActiveRollDeg();
-        if (byId('phaseNotePill')) {
-          byId('phaseNotePill').textContent = state.step1Captured
-            ? '1. Adım Yakalandı · Yön ' + deg + '°'
-            : '180° Ext · 45° Gövde · Yön ' + deg + '°';
-        }
+        const tag = state.tiltLeftActive ? 'Yatır (-90°)' : 'Dik (0°)';
+        if (byId('phaseNotePill')) byId('phaseNotePill').textContent = (state.step1Captured ? '1. Adım Yakalandı · ' : '180° Ext · 45° Gövde · ') + tag;
         document.querySelectorAll('.phase-opt').forEach((b) => {
           const active = b.dataset.phase === state.phaseMode;
-          b.className = active
-            ? 'phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200'
-            : 'phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200';
+          b.className = active ? 'phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200' : 'phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200';
         });
       }
 
       function updateReactionPill() {
-        const pill = byId('replayReactionPill');
-        if (!pill) return;
+        const pill = byId('replayReactionPill'); if (!pill) return;
+        if (state.calibrationClipMode) {
+          pill.textContent = 'Kalibrasyon Klibi · Gecikme: ' + state.cameraLagMs + ' ms';
+          pill.className = 'px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-amber-200 text-xs font-extrabold tabular-nums';
+          pill.classList.remove('hidden');
+          return;
+        }
         if (state.reactionMs !== null) {
-          pill.textContent = 'Reaksiyon: ~' + state.reactionMs + ' ms' + (state.reactionPart ? ' (' + state.reactionPart + ')' : '');
+          const lagTag = state.cameraLagMs > 0 ? ' -' + state.cameraLagMs + 'ms' : '';
+          pill.textContent = 'Reaksiyon: ~' + state.reactionMs + ' ms' + (state.reactionPart ? ' (' + state.reactionPart + lagTag + ')' : '');
           pill.className = 'px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-xs font-extrabold tabular-nums';
           pill.classList.remove('hidden');
         } else if (state.shotPerfMs !== null) {
@@ -782,67 +634,44 @@
 
       function pickNearestHandIndex(lm) {
         const left = lm[15], right = lm[16];
-        if (!left && !right) return null;
-        if (left && !right) return 15;
-        if (!left && right) return 16;
+        if (!left && !right) return null; if (left && !right) return 15; if (!left && right) return 16;
         const lz = typeof left.z === 'number' ? left.z : 0, rz = typeof right.z === 'number' ? right.z : 0;
         if (Math.abs(lz - rz) > 0.04) return lz < rz ? 15 : 16;
-        const lv = typeof left.visibility === 'number' ? left.visibility : 0.5, rv = typeof right.visibility === 'number' ? right.visibility : 0.5;
-        return lv >= rv ? 15 : 16;
+        return (left.visibility || 0.5) >= (right.visibility || 0.5) ? 15 : 16;
       }
 
       function measureReactionFromLandmarks(lm) {
-        if (!lm || state.reactionMs !== null) return;
+        if (!lm || state.calibrationClipMode || state.reactionMs !== null) return;
         if (state.shotPerfMs === null) {
           const idx = pickNearestHandIndex(lm);
           if (idx !== null && lm[idx]) { state.trackedHandIdx = idx; state.trackedHandName = idx === 15 ? 'Sol El' : 'Sağ El'; state.baselineHand = { x: lm[idx].x, y: lm[idx].y }; }
           return;
         }
-        if (state.trackedHandIdx === null) {
-          state.trackedHandIdx = pickNearestHandIndex(lm);
-          if (state.trackedHandIdx !== null) state.trackedHandName = state.trackedHandIdx === 15 ? 'Sol El' : 'Sağ El';
-        }
-        const hand = state.trackedHandIdx !== null ? lm[state.trackedHandIdx] : null;
-        if (!hand) return;
+        if (state.trackedHandIdx === null) { state.trackedHandIdx = pickNearestHandIndex(lm); if (state.trackedHandIdx !== null) state.trackedHandName = state.trackedHandIdx === 15 ? 'Sol El' : 'Sağ El'; }
+        const hand = state.trackedHandIdx !== null ? lm[state.trackedHandIdx] : null; if (!hand) return;
         if (!state.baselineHand) { state.baselineHand = { x: hand.x, y: hand.y }; return; }
         const dtMs = performance.now() - state.shotPerfMs;
         if (dtMs < 60 || dtMs > 1500) return;
         if (Math.hypot(hand.x - state.baselineHand.x, hand.y - state.baselineHand.y) > 0.01) {
-          state.reactionMs = Math.round(dtMs); state.reactionPart = state.trackedHandName || 'El'; updateReactionPill();
+          state.reactionMs = Math.max(0, Math.round(dtMs - state.cameraLagMs));
+          state.reactionPart = state.trackedHandName || 'El';
+          updateReactionPill();
         }
       }
 
       function detectStep1TripleExtension(rawLm, videoTime) {
         const lm = toSceneLandmarks(rawLm);
-        if (!state.poseOverlayEnabled || state.seekingToPeak || !lm || lm.length < 29) return;
-        if (videoTime < 0.15 || state.step1Captured || state.phaseMode !== 'auto') return;
-
+        if (!state.poseOverlayEnabled || state.seekingToPeak || !lm || lm.length < 29 || videoTime < 0.15 || state.step1Captured || state.phaseMode !== 'auto') return;
         const trailingLeft = lm[27].x <= lm[28].x;
-        const sh = trailingLeft ? lm[11] : lm[12];
-        const hp = trailingLeft ? lm[23] : lm[24];
-        const kn = trailingLeft ? lm[25] : lm[26];
-        const an = trailingLeft ? lm[27] : lm[28];
+        const sh = trailingLeft ? lm[11] : lm[12], hp = trailingLeft ? lm[23] : lm[24], kn = trailingLeft ? lm[25] : lm[26], an = trailingLeft ? lm[27] : lm[28];
         if (!sh || !hp || !kn || !an) return;
-
-        const tripleExtDeg = computeAngleDeg(sh, hp, kn);
-        const kneeExtDeg = computeAngleDeg(hp, kn, an);
-        const score = tripleExtDeg * 0.7 + kneeExtDeg * 0.3;
-
-        if (tripleExtDeg >= 145) {
+        const score = computeAngleDeg(sh, hp, kn) * 0.7 + computeAngleDeg(hp, kn, an) * 0.3;
+        if (computeAngleDeg(sh, hp, kn) >= 145) {
           if (score >= state.step1PeakScore - 0.5) {
-            if (score > state.step1PeakScore) {
-              state.step1PeakScore = score;
-              state.step1PeakTime = videoTime;
-              state.step1PeakLandmarks = rawLm.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility }));
-            }
+            if (score > state.step1PeakScore) { state.step1PeakScore = score; state.step1PeakTime = videoTime; state.step1PeakLandmarks = rawLm.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })); }
             state.step1DropCount = 0;
-          } else if ((state.step1PeakScore - score) >= 3.0) {
-            state.step1DropCount += 1;
-            if (state.step1DropCount >= 2) {
-              state.step1Captured = true;
-              updatePhaseUI();
-              triggerFreeze('1. ADIM TRIPLE EXT', state.step1PeakTime, state.step1PeakLandmarks);
-            }
+          } else if ((state.step1PeakScore - score) >= 3.0 && ++state.step1DropCount >= 2) {
+            state.step1Captured = true; updatePhaseUI(); triggerFreeze('1. ADIM TRIPLE EXT', state.step1PeakTime, state.step1PeakLandmarks);
           }
         }
       }
@@ -851,283 +680,187 @@
         const lm = toSceneLandmarks(rawLm);
         if (!canvas || !video || !rawLm || !lm || lm.length < 29) return;
         syncCanvasToVideo(canvas, video);
-        const ctx = canvas.getContext('2d');
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        const r = getVideoRenderRect(canvas, video);
-        const px = (p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h });
-
+        const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const r = getVideoRenderRect(canvas, video), px = (p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h });
         const trailingLeft = lm[27].x <= lm[28].x;
-        const shRaw = trailingLeft ? rawLm[11] : rawLm[12];
-        const hpRaw = trailingLeft ? rawLm[23] : rawLm[24];
-        const knRaw = trailingLeft ? rawLm[25] : rawLm[26];
-        const anRaw = trailingLeft ? rawLm[27] : rawLm[28];
-
-        const shLm = trailingLeft ? lm[11] : lm[12];
-        const hpLm = trailingLeft ? lm[23] : lm[24];
-        const knLm = trailingLeft ? lm[25] : lm[26];
-
-        const s = px(shRaw), h = px(hpRaw), k = px(knRaw), a = px(anRaw);
-
-        const tripleExtDeg = computeAngleDeg(shLm, hpLm, knLm);
-        const extColor = rateAngleByTarget(tripleExtDeg, TARGET_EXT_DEG);
-
-        const groundDeg = computeGroundAngleDeg(shLm, hpLm);
-        const groundColor = rateAngleByTarget(groundDeg, TARGET_GROUND_DEG);
-
-        const lw = Math.max(4, Math.round(Math.min(r.w, r.h) * 0.008));
-        const dr = Math.max(6, Math.round(lw * 1.2));
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-
-        ctx.lineWidth = lw;
-        ctx.strokeStyle = extColor;
+        const s = px(trailingLeft ? rawLm[11] : rawLm[12]), h = px(trailingLeft ? rawLm[23] : rawLm[24]), k = px(trailingLeft ? rawLm[25] : rawLm[26]), a = px(trailingLeft ? rawLm[27] : rawLm[28]);
+        const shLm = trailingLeft ? lm[11] : lm[12], hpLm = trailingLeft ? lm[23] : lm[24], knLm = trailingLeft ? lm[25] : lm[26];
+        const tripleExtDeg = computeAngleDeg(shLm, hpLm, knLm), extColor = rateAngleByTarget(tripleExtDeg, TARGET_EXT_DEG);
+        const groundDeg = computeGroundAngleDeg(shLm, hpLm), groundColor = rateAngleByTarget(groundDeg, TARGET_GROUND_DEG);
+        const lw = Math.max(4, Math.round(Math.min(r.w, r.h) * 0.008)), dr = Math.max(6, Math.round(lw * 1.2));
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = extColor;
         ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(h.x, h.y); ctx.lineTo(k.x, k.y); ctx.lineTo(a.x, a.y); ctx.stroke();
-
-        ctx.strokeStyle = groundColor;
-        ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(h.x, h.y); ctx.stroke();
-
-        drawJointDot(ctx, s.x, s.y, groundColor, dr);
-        drawJointDot(ctx, h.x, h.y, extColor, dr);
-        drawJointDot(ctx, k.x, k.y, extColor, dr);
-        drawJointDot(ctx, a.x, a.y, extColor, dr);
-
+        ctx.strokeStyle = groundColor; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(h.x, h.y); ctx.stroke();
+        [s, h, k, a].forEach((pt, i) => drawJointDot(ctx, pt.x, pt.y, i === 0 ? groundColor : extColor, dr));
         drawAngleTag(ctx, canvas, h.x, h.y, 'EXT ' + tripleExtDeg + '°', extColor);
         drawAngleTag(ctx, canvas, s.x, s.y, 'YER ' + groundDeg + '°', groundColor);
       }
 
       function drawManualPoints(canvas, video) {
         if (!canvas || !video) return;
-        syncCanvasToVideo(canvas, video);
-        const ctx = canvas.getContext('2d');
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        syncCanvasToVideo(canvas, video); const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, canvas.width, canvas.height);
         if (!state.manualPoints.length) return;
-        const r = getVideoRenderRect(canvas, video);
-        const pts = state.manualPoints.map((p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h }));
+        const r = getVideoRenderRect(canvas, video), pts = state.manualPoints.map((p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h }));
         ctx.strokeStyle = COLORS.yellow; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-        ctx.stroke();
-        pts.forEach((p) => drawJointDot(ctx, p.x, p.y, COLORS.yellow, 8));
+        ctx.stroke(); pts.forEach((p) => drawJointDot(ctx, p.x, p.y, COLORS.yellow, 8));
         if (pts.length >= 3) drawAngleTag(ctx, canvas, pts[1].x, pts[1].y, computeAngleDeg(pts[0], pts[1], pts[2]) + '°', COLORS.yellow);
       }
 
       async function ensurePose() {
-        if (poseInstance) return poseInstance;
-        if (poseLoading) return null;
+        if (poseInstance || poseLoading) return poseInstance;
         poseLoading = true;
         try {
           if (!window.Pose) {
-            await new Promise((res, rej) => {
-              const s = document.createElement('script');
-              s.src = 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js';
-              s.crossOrigin = 'anonymous'; s.onload = res; s.onerror = rej; document.head.appendChild(s);
-            });
+            await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js'; s.crossOrigin = 'anonymous'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
           }
           const pose = new window.Pose({ locateFile: (f) => 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/' + f });
           pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.35, minTrackingConfidence: 0.35 });
           pose.onResults((r) => {
-            poseBusy = false;
-            if (!r.poseLandmarks || r.poseLandmarks.length < 29) return;
-            lastLandmarks = r.poseLandmarks;
-            measureReactionFromLandmarks(lastLandmarks);
-            const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
-            const vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
-            if (modalOpen && vid && state.poseOverlayEnabled && !state.freezeActive && !state.seekingToPeak) {
-              detectStep1TripleExtension(lastLandmarks, vid.currentTime || 0);
-            }
+            poseBusy = false; if (!r.poseLandmarks || r.poseLandmarks.length < 29) return;
+            lastLandmarks = r.poseLandmarks; measureReactionFromLandmarks(lastLandmarks);
+            const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open'), vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
+            if (modalOpen && vid && state.poseOverlayEnabled && !state.freezeActive && !state.seekingToPeak) detectStep1TripleExtension(lastLandmarks, vid.currentTime || 0);
           });
           poseInstance = pose;
-        } catch (_) { poseInstance = null; }
-        finally { poseLoading = false; }
+        } catch (_) { poseInstance = null; } finally { poseLoading = false; }
         return poseInstance;
       }
 
       function stopPoseLoop() { if (rafId) { cancelAnimationFrame(rafId); rafId = null; } }
-
       function startPoseLoop() {
         stopPoseLoop();
         const tick = (nowMs) => {
           const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
-          const needSilentReaction = !modalOpen && mediaStream && state.shotPerfMs !== null && state.reactionMs === null;
+          const needSilentReaction = !modalOpen && mediaStream && state.shotPerfMs !== null && state.reactionMs === null && !state.calibrationClipMode;
           if (!state.poseOverlayEnabled && !needSilentReaction) { rafId = null; return; }
-
-          const canvas = byId(modalOpen ? 'replayPoseCanvas' : 'livePoseCanvas');
-          const vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
-
+          const canvas = byId(modalOpen ? 'replayPoseCanvas' : 'livePoseCanvas'), vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
           if (modalOpen && state.freezeActive) {
-            const rem = Math.max(0, (state.freezeUntilMs - nowMs) / 1000);
-            const pill = byId('freezePill');
-            if (pill) pill.textContent = state.freezeLabel + ' · ' + rem.toFixed(1) + 's';
+            const pill = byId('freezePill'); if (pill) pill.textContent = state.freezeLabel + ' · ' + Math.max(0, (state.freezeUntilMs - nowMs) / 1000).toFixed(1) + 's';
             if (canvas && vid && state.freezeLandmarks) drawStep1Overlay(canvas, vid, state.freezeLandmarks);
-            rafId = requestAnimationFrame(tick);
-            return;
+            rafId = requestAnimationFrame(tick); return;
           }
-
-          if (modalOpen && state.manualMode) {
-            drawManualPoints(canvas, vid);
-            rafId = requestAnimationFrame(tick);
-            return;
-          }
-
+          if (modalOpen && state.manualMode) { drawManualPoints(canvas, vid); rafId = requestAnimationFrame(tick); return; }
           if (vid && vid.readyState >= 2 && poseInstance && !poseBusy && !state.seekingToPeak) {
             const t = vid.currentTime || 0;
-            const minGapMs = modalOpen ? 45 : 55;
-            if (Math.abs(t - lastSentTime) > 0.005 || (nowMs - lastSendMs) >= minGapMs) {
-              lastSentTime = t; lastSendMs = nowMs; poseBusy = true;
-              poseInstance.send({ image: vid }).catch(() => { poseBusy = false; });
-            }
+            if (Math.abs(t - lastSentTime) > 0.005 || (nowMs - lastSendMs) >= (modalOpen ? 45 : 55)) { lastSentTime = t; lastSendMs = nowMs; poseBusy = true; poseInstance.send({ image: vid }).catch(() => { poseBusy = false; }); }
           }
-
-          if (canvas && !state.manualMode) {
-            canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-          }
+          if (canvas && !state.manualMode) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
           rafId = requestAnimationFrame(tick);
         };
         rafId = requestAnimationFrame(tick);
       }
 
       function syncAnalyzeUI() {
-        const on = state.poseOverlayEnabled;
-        const liveBtn = byId('liveAnalyzeToggleBtn'), liveDot = byId('liveAnalyzeDot'), liveLbl = byId('liveAnalyzeLabel');
-        const modalBtn = byId('modalAnalyzeToggleBtn'), dot = byId('modalAnalyzeDot'), lbl = byId('modalAnalyzeLabel');
-
+        const on = state.poseOverlayEnabled, liveBtn = byId('liveAnalyzeToggleBtn'), modalBtn = byId('modalAnalyzeToggleBtn');
         if (liveBtn) {
           liveBtn.setAttribute('aria-pressed', String(on));
-          liveBtn.className = on
-            ? (mediaStream ? '' : 'hidden ') + 'absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full bg-emerald-950/75 border border-emerald-400/60 text-[10px] font-bold text-emerald-200 hover:bg-emerald-900/85 active:scale-95 transition flex items-center gap-1.5 backdrop-blur-[2px]'
-            : (mediaStream ? '' : 'hidden ') + 'absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-[10px] font-bold text-slate-300/85 hover:bg-black/75 active:scale-95 transition flex items-center gap-1.5 backdrop-blur-[2px]';
+          liveBtn.className = (on ? '' : 'hidden ') + (mediaStream ? '' : 'hidden ') + 'absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full bg-emerald-950/75 border border-emerald-400/60 text-[10px] font-bold text-emerald-200 flex items-center gap-1.5';
+          if (mediaStream) liveBtn.classList.remove('hidden');
+          byId('liveAnalyzeDot').className = on ? 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block' : 'w-1.5 h-1.5 rounded-full bg-slate-400 inline-block';
+          byId('liveAnalyzeLabel').textContent = on ? 'Analiz: Açık' : 'Analiz: Kapalı';
         }
-        if (liveDot) liveDot.className = on ? 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block' : 'w-1.5 h-1.5 rounded-full bg-slate-400 inline-block';
-        if (liveLbl) liveLbl.textContent = on ? 'Analiz: Açık' : 'Analiz: Kapalı';
-
         if (modalBtn) {
           modalBtn.setAttribute('aria-pressed', String(on));
-          modalBtn.className = on
-            ? 'px-3.5 py-1.5 rounded-full bg-emerald-950/90 border border-emerald-400 text-emerald-200 text-xs font-black flex items-center gap-1.5'
-            : 'px-3.5 py-1.5 rounded-full bg-black/80 border border-white/25 text-slate-300 text-xs font-extrabold flex items-center gap-1.5';
+          modalBtn.className = on ? 'px-3.5 py-1.5 rounded-full bg-emerald-950/90 border border-emerald-400 text-emerald-200 text-xs font-black flex items-center gap-1.5' : 'px-3.5 py-1.5 rounded-full bg-black/80 border border-white/25 text-slate-300 text-xs font-extrabold flex items-center gap-1.5';
+          byId('modalAnalyzeDot').className = on ? 'w-2 h-2 rounded-full bg-emerald-400 inline-block' : 'w-2 h-2 rounded-full bg-amber-400 inline-block';
+          byId('modalAnalyzeLabel').textContent = on ? 'Analiz: Açık' : 'Analiz: Kapalı';
         }
-        if (dot) dot.className = on ? 'w-2 h-2 rounded-full bg-emerald-400 inline-block' : 'w-2 h-2 rounded-full bg-amber-400 inline-block';
-        if (lbl) lbl.textContent = on ? 'Analiz: Açık' : 'Analiz: Kapalı';
-
-        if (!on) {
-          clearFreeze(); stopPoseLoop(); state.manualMode = false;
-          byId('replayPoseCanvas').classList.remove('manual-active');
-          byId('manualHintPill').classList.add('hidden');
-          ['livePoseCanvas', 'replayPoseCanvas'].forEach((id) => { const c = byId(id); if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height); });
-          if (mediaStream && state.shotPerfMs !== null && state.reactionMs === null) ensurePose().then(() => startPoseLoop());
-        } else ensurePose().then(() => startPoseLoop());
+        if (!on) { clearFreeze(); stopPoseLoop(); state.manualMode = false; byId('replayPoseCanvas').classList.remove('manual-active'); byId('manualHintPill').classList.add('hidden'); }
+        else ensurePose().then(() => startPoseLoop());
       }
 
       function openModal(url, fileName, canSave) {
-        const modal = byId('fullscreenReplayModal'), vid = byId('replayVideo');
-        if (!modal || !vid) return;
+        const modal = byId('fullscreenReplayModal'), vid = byId('replayVideo'); if (!modal || !vid) return;
         resetStep1Tracker(); state.prevReplayTime = 0; state.manualPoints = []; state.manualMode = false; lastSentTime = -1;
-        vid.src = url; vid.playbackRate = state.playbackSpeed; vid.currentTime = 0;
-
+        vid.src = url; vid.muted = false; vid.playbackRate = state.playbackSpeed; vid.currentTime = 0;
         byId('modalSaveBtn').classList.toggle('hidden', !canSave);
         const filePill = byId('replayFilePill');
-        if (fileName) { filePill.textContent = fileName; filePill.classList.remove('hidden'); } else filePill.classList.add('hidden');
+        if (fileName) { filePill.textContent = fileName; filePill.classList.remove('hidden'); }
+        else if (state.calibrationClipMode) { filePill.textContent = 'Kalibrasyon Kaydı (Ses + Flaş)'; filePill.classList.remove('hidden'); }
+        else filePill.classList.add('hidden');
 
         const holdPill = byId('replayHoldPill');
-        if (!fileName && state.lastHoldDurationSec !== null) { holdPill.textContent = 'Bekleme: ' + state.lastHoldDurationSec.toFixed(2) + ' sn'; holdPill.classList.remove('hidden'); }
+        if (!fileName && !state.calibrationClipMode && state.lastHoldDurationSec !== null) { holdPill.textContent = 'Bekleme: ' + state.lastHoldDurationSec.toFixed(2) + ' sn'; holdPill.classList.remove('hidden'); }
         else holdPill.classList.add('hidden');
 
         if (fileName) byId('replayReactionPill').classList.add('hidden'); else updateReactionPill();
         if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x';
-        updateGyroReadout();
-        syncAnalyzeUI();
-        modal.classList.add('is-open');
-        vid.play().catch(() => {});
+        syncAnalyzeUI(); modal.classList.add('is-open'); vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
       }
 
-      function closeModal() {
-        clearFreeze(); stopPoseLoop();
-        byId('fullscreenReplayModal').classList.remove('is-open');
-        byId('replayVideo').pause();
-        if (mediaStream && state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop());
+      function closeModal() { clearFreeze(); stopPoseLoop(); byId('fullscreenReplayModal').classList.remove('is-open'); byId('replayVideo').pause(); if (mediaStream && state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop()); }
+
+      function buildRecorderStream() {
+        const tracks = [];
+        if (mediaStream && mediaStream.getVideoTracks) tracks.push(...mediaStream.getVideoTracks());
+        if (audioDest && audioDest.stream) tracks.push(...audioDest.stream.getAudioTracks());
+        if (micStream && micStream.getAudioTracks) tracks.push(...micStream.getAudioTracks());
+        return tracks.length ? new MediaStream(tracks) : null;
       }
 
       function beginRecordingSession(badgeLabel) {
         if (mediaRecorder && mediaRecorder.state === 'recording') return false;
-        if (!mediaStream || !window.MediaRecorder) return false;
-        if (state.rollMode === 'auto') state.lockedRollDeg = readScreenRollDeg() || state.gyroRollDeg;
-        updateGyroReadout();
-        recordedChunks = [];
-        const mime = getRecorderMime();
-        currentClipMime = mime || 'video/webm';
+        recorderStream = buildRecorderStream();
+        if (!recorderStream || !window.MediaRecorder) return false;
+        recordedChunks = []; const mime = getRecorderMime(); currentClipMime = mime || 'video/webm';
         try {
-          mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+          mediaRecorder = mime ? new MediaRecorder(recorderStream, { mimeType: mime }) : new MediaRecorder(recorderStream);
           mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
           mediaRecorder.onstop = () => {
             if (recordedChunks.length > 0) {
               if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
-              const outMime = mediaRecorder.mimeType || currentClipMime || 'video/webm';
-              currentClipMime = outMime;
-              currentClipBlob = new Blob(recordedChunks, { type: outMime });
-              currentClipUrl = URL.createObjectURL(currentClipBlob);
+              currentClipMime = mediaRecorder.mimeType || currentClipMime || 'video/webm';
+              currentClipBlob = new Blob(recordedChunks, { type: currentClipMime }); currentClipUrl = URL.createObjectURL(currentClipBlob);
               openModal(currentClipUrl, null, true);
             }
           };
-          mediaRecorder.start(100);
-          byId('recBadgeText').textContent = badgeLabel || 'KAYIT';
-          byId('recordingOverlay').classList.remove('hidden');
-          return true;
+          mediaRecorder.start(100); byId('recBadgeText').textContent = badgeLabel || 'KAYIT'; byId('recordingOverlay').classList.remove('hidden'); return true;
         } catch (_) { return false; }
       }
 
       function stopSeq(msg) {
         clearTimeout(preRollTimer); clearInterval(prepTimer); clearTimeout(holdTimer); clearInterval(recTimer); clearTimeout(recStopTimer);
-        preRollTimer = prepTimer = holdTimer = recTimer = recStopTimer = null;
         if (mediaRecorder && mediaRecorder.state === 'recording') { try { mediaRecorder.stop(); } catch (_) {} }
         byId('countdownOverlay').classList.add('hidden'); byId('recordingOverlay').classList.add('hidden'); byId('recordProgressWrap').classList.add('hidden');
-        byId('startBtn').classList.remove('hidden'); byId('stopBtn').classList.add('hidden');
-        if (msg) showToast(msg);
+        byId('startBtn').classList.remove('hidden'); byId('stopBtn').classList.add('hidden'); if (msg) showToast(msg);
       }
 
-      function startShot(alreadyRecording) {
-        resetStep1Tracker();
-        state.shotPerfMs = performance.now(); state.reactionMs = null; state.reactionPart = null;
-        if (mediaStream) ensurePose().then(() => startPoseLoop());
-        playExitSound(); triggerFlash('flashOverlay', 'flash-active', 300);
+      function startShot(alreadyRecording, durationOverrideSec) {
+        resetStep1Tracker(); state.shotPerfMs = performance.now(); state.reactionMs = null; state.reactionPart = null;
+        if (mediaStream && !state.calibrationClipMode) ensurePose().then(() => startPoseLoop());
+        const rec = alreadyRecording || beginRecordingSession(state.calibrationClipMode ? 'KALİBRASYON' : 'KAYIT');
+        setTimeout(() => { playExitSound(); triggerShotFlash(); }, rec ? 180 : 0);
 
-        const rec = alreadyRecording || beginRecordingSession('KAYIT');
-        const total = state.recordSeconds * 1000, start = performance.now();
-        byId('recBadgeText').textContent = rec ? 'KAYIT' : 'ÇIKIŞ';
+        const total = (durationOverrideSec || state.recordSeconds) * 1000, start = performance.now();
+        byId('recBadgeText').textContent = rec ? (state.calibrationClipMode ? 'KALİBRASYON' : 'KAYIT') : 'ÇIKIŞ';
         byId('recordingOverlay').classList.remove('hidden'); byId('recordProgressWrap').classList.remove('hidden');
-
-        recTimer = setInterval(() => {
-          const el = performance.now() - start;
-          byId('recordProgressBar').style.width = Math.min(100, (el / total) * 100) + '%';
-          byId('recordTimeLeft').textContent = Math.max(0, (total - el) / 1000).toFixed(1);
-        }, 80);
-
+        recTimer = setInterval(() => { const el = performance.now() - start; byId('recordProgressBar').style.width = Math.min(100, (el / total) * 100) + '%'; byId('recordTimeLeft').textContent = Math.max(0, (total - el) / 1000).toFixed(1); }, 80);
         recStopTimer = setTimeout(() => {
-          clearInterval(recTimer);
-          byId('recordingOverlay').classList.add('hidden'); byId('recordProgressWrap').classList.add('hidden');
+          clearInterval(recTimer); byId('recordingOverlay').classList.add('hidden'); byId('recordProgressWrap').classList.add('hidden');
           if (rec && mediaRecorder && mediaRecorder.state === 'recording') { try { mediaRecorder.stop(); } catch (_) {} }
           byId('startBtn').classList.remove('hidden'); byId('stopBtn').classList.add('hidden');
-          if (!rec) showToast(state.lastHoldDurationSec !== null ? 'Bekleme: ' + state.lastHoldDurationSec.toFixed(2) + ' sn' : 'Çıkış tamamlandı.');
         }, total);
+      }
+
+      function startCalibrationRecording() {
+        ensureAudio(); closeModal(); stopSeq();
+        if (!mediaStream) { showToast('Önce Kamerayı Başlat ile arka kamerayı aç.', 'warning'); return; }
+        state.calibrationClipMode = true;
+        state.lastHoldDurationSec = null; state.shotPerfMs = null; state.reactionMs = null; state.reactionPart = null;
+        byId('startBtn').classList.add('hidden'); byId('stopBtn').classList.remove('hidden');
+        startShot(false, 3);
       }
 
       function startSeq() {
         ensureAudio(); closeModal(); stopSeq();
-        state.lockedRollDeg = state.rollMode === 'auto' ? (readScreenRollDeg() || state.gyroRollDeg) : null;
-        updateGyroReadout();
-        state.lastHoldDurationSec = null; state.shotPerfMs = null; state.trackedHandIdx = null;
-        state.trackedHandName = null; state.baselineHand = null; state.reactionMs = null; state.reactionPart = null;
+        state.calibrationClipMode = false;
+        state.lastHoldDurationSec = null; state.shotPerfMs = null; state.trackedHandIdx = null; state.trackedHandName = null; state.baselineHand = null; state.reactionMs = null; state.reactionPart = null;
         if (mediaStream) ensurePose().then(() => startPoseLoop());
         byId('startBtn').classList.add('hidden'); byId('stopBtn').classList.remove('hidden');
-
-        let preStarted = false;
-        const preRollMs = Math.max(0, (state.prepSeconds - 1) * 1000);
-        if (mediaStream) {
-          if (preRollMs === 0) preStarted = beginRecordingSession('ÖN KAYIT');
-          else preRollTimer = setTimeout(() => { preStarted = beginRecordingSession('ÖN KAYIT'); }, preRollMs);
-        }
-
-        let rem = state.prepSeconds;
-        byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem; byId('countdownNumber').textContent = String(rem);
-        byId('countdownNumber').classList.remove('hidden'); byId('holdIndicator').classList.add('hidden'); byId('countdownOverlay').classList.remove('hidden');
-
+        let preStarted = false; const preRollMs = Math.max(0, (state.prepSeconds - 1) * 1000);
+        if (mediaStream) { if (preRollMs === 0) preStarted = beginRecordingSession('ÖN KAYIT'); else preRollTimer = setTimeout(() => { preStarted = beginRecordingSession('ÖN KAYIT'); }, preRollMs); }
+        let rem = state.prepSeconds; byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem; byId('countdownNumber').textContent = String(rem); byId('countdownNumber').classList.remove('hidden'); byId('holdIndicator').classList.add('hidden'); byId('countdownOverlay').classList.remove('hidden');
         prepTimer = setInterval(() => {
           rem -= 1;
           if (rem > 0) { byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem; byId('countdownNumber').textContent = String(rem); }
@@ -1135,42 +868,18 @@
             clearInterval(prepTimer); byId('countdownNumber').classList.add('hidden'); byId('holdIndicator').classList.remove('hidden');
             byId('countdownStatusBadge').textContent = state.setCommandMode === 'set' ? 'SET' : 'DİKKAT';
             playCommandVoice(); triggerFlash('setFlashOverlay', 'set-flash-active', 350);
-            const delayMs = state.randomEnabled
-              ? Math.floor((state.minRandomDelay + Math.random() * Math.max(0, state.maxRandomDelay - state.minRandomDelay)) * 1000)
-              : 500;
+            const delayMs = state.randomEnabled ? Math.floor((state.minRandomDelay + Math.random() * Math.max(0, state.maxRandomDelay - state.minRandomDelay)) * 1000) : 500;
             state.lastHoldDurationSec = delayMs / 1000;
-            holdTimer = setTimeout(() => {
-              byId('countdownOverlay').classList.add('hidden');
-              startShot(preStarted || (mediaRecorder && mediaRecorder.state === 'recording'));
-            }, delayMs);
+            holdTimer = setTimeout(() => { byId('countdownOverlay').classList.add('hidden'); startShot(preStarted || (mediaRecorder && mediaRecorder.state === 'recording')); }, delayMs);
           }
         }, 1000);
       }
 
       async function requestMaxFpsStream() {
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        let selectedDeviceId = null;
-        if (state.facingMode === 'environment' && navigator.mediaDevices.enumerateDevices) {
-          try {
-            const devices = await navigator.mediaDevices.enumerateDevices();
-            const backCams = devices.filter((d) => d.kind === 'videoinput' && /back|rear|arka/i.test(d.label || ''));
-            const mainBack = backCams.find((d) => !/ultra|wide angle|macro|tele|dual|triple/i.test(d.label || '')) || backCams[0];
-            if (mainBack && mainBack.deviceId) selectedDeviceId = mainBack.deviceId;
-          } catch (_) {}
-        }
-        const videoConstraints = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: isIOS ? { ideal: 60, max: 60 } : { ideal: 120, max: 120 } };
-        if (selectedDeviceId) videoConstraints.deviceId = { exact: selectedDeviceId };
-        else videoConstraints.facingMode = { ideal: state.facingMode };
-
+        const videoConstraints = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: isIOS ? { ideal: 60, max: 60 } : { ideal: 120, max: 120 }, facingMode: { ideal: state.facingMode } };
         const stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
         const track = stream.getVideoTracks && stream.getVideoTracks()[0];
-        if (track && typeof track.getCapabilities === 'function') {
-          const caps = track.getCapabilities();
-          const advanced = {};
-          if (!isIOS) { const maxCap = Math.round((caps && caps.frameRate && caps.frameRate.max) || 0); if (maxCap >= 60) advanced.frameRate = { ideal: maxCap, max: maxCap }; }
-          if (caps && Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) advanced.focusMode = 'continuous';
-          if (Object.keys(advanced).length > 0) { try { await track.applyConstraints(advanced); } catch (_) {} }
-        }
         const settings = track && typeof track.getSettings === 'function' ? track.getSettings() : {};
         state.actualFps = settings.frameRate ? Math.round(settings.frameRate) : null;
         return stream;
@@ -1178,169 +887,78 @@
 
       async function startCamera() {
         ensureAudio();
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
-        }
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showToast('Kamera API kapalı. Sadece Ses Modu aktif.', 'warning'); return; }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showToast('Kamera API kapalı.', 'warning'); return; }
         try {
           if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
           mediaStream = await requestMaxFpsStream();
+          if (!micStream && navigator.mediaDevices.getUserMedia) {
+            try { micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); } catch (_) { micStream = null; }
+          }
           const v = byId('liveVideo'); v.srcObject = mediaStream; await v.play().catch(() => {});
           byId('cameraPlaceholder').classList.add('hidden');
           byId('cameraDot').className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
-          const fpsLabel = state.actualFps ? ' · ' + state.actualFps + ' FPS' : '';
-          byId('cameraStateText').textContent = 'Kamera: ' + (state.facingMode === 'environment' ? 'Arka' : 'Ön') + fpsLabel;
-          updateGyroReadout();
+          byId('cameraStateText').textContent = 'Kamera: ' + (state.facingMode === 'environment' ? 'Arka' : 'Ön') + (state.actualFps ? ' · ' + state.actualFps + ' FPS' : '');
           syncAnalyzeUI();
-          if (state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop());
-        } catch (e) { showToast('Kamera açılamadı (' + (e.name || 'hata') + '). Sadece Ses Modu aktif.', 'warning'); }
+        } catch (e) { showToast('Kamera açılamadı.', 'warning'); }
       }
 
       byId('dismissToastBtn').onclick = () => byId('toastBox').classList.add('hidden');
       byId('startCameraBtn').onclick = startCamera;
-      byId('flipCameraBtn').onclick = () => {
-        state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
-        byId('cameraFacingLabel').textContent = state.facingMode === 'environment' ? 'Arka' : 'Ön';
-        if (mediaStream) startCamera();
-      };
-
-      document.querySelectorAll('.roll-opt').forEach((b) => b.onclick = () => {
-        const val = b.dataset.roll;
-        state.rollMode = val === 'auto' ? 'auto' : Number(val);
-        if (state.rollMode === 'auto') state.lockedRollDeg = null;
-        document.querySelectorAll('.roll-opt').forEach((x) => x.className = x === b
-          ? 'roll-opt py-2 rounded-xl text-[11px] font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-200'
-          : 'roll-opt py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
-        updateGyroReadout();
-        updatePhaseUI();
-        resetStep1Tracker();
-      });
+      byId('flipCameraBtn').onclick = () => { state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment'; byId('cameraFacingLabel').textContent = state.facingMode === 'environment' ? 'Arka' : 'Ön'; if (mediaStream) startCamera(); };
+      byId('tiltLeftBtn').onclick = () => { state.tiltLeftActive = !state.tiltLeftActive; syncTiltButtonUI(); updatePhaseUI(); resetStep1Tracker(); };
+      byId('lagInput').oninput = (e) => { state.cameraLagMs = Number(e.target.value); byId('lagVal').textContent = state.cameraLagMs + ' ms'; updateReactionPill(); };
 
       const pickGallery = () => { ensureAudio(); byId('galleryVideoInput').value = ''; byId('galleryVideoInput').click(); };
-      byId('uploadGalleryBtn').onclick = pickGallery;
-      byId('uploadGalleryToolbarBtn').onclick = pickGallery;
+      byId('uploadGalleryBtn').onclick = pickGallery; byId('uploadGalleryToolbarBtn').onclick = pickGallery;
       byId('galleryVideoInput').onchange = () => {
-        const f = byId('galleryVideoInput').files && byId('galleryVideoInput').files[0];
-        if (!f) return;
+        const f = byId('galleryVideoInput').files && byId('galleryVideoInput').files[0]; if (!f) return;
         if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
-        state.lastHoldDurationSec = null; state.reactionMs = null; state.reactionPart = null;
+        state.calibrationClipMode = false; state.lastHoldDurationSec = null; state.reactionMs = null; state.reactionPart = null;
         currentClipBlob = f; currentClipMime = f.type || 'video/mp4'; currentClipUrl = URL.createObjectURL(f);
         openModal(currentClipUrl, f.name, false);
       };
 
-      byId('startBtn').onclick = startSeq;
-      byId('stopBtn').onclick = () => stopSeq('Döngü durduruldu.');
-      byId('testSetSoundBtn').onclick = playCommandVoice;
-      byId('testSoundBtn').onclick = playExitSound;
-      byId('modalSaveBtn').onclick = saveCurrentClip;
-      byId('modalCloseBtn').onclick = closeModal;
-      byId('modalRepeatBtn').onclick = () => { closeModal(); startSeq(); };
-      byId('modalPlayPauseBtn').onclick = () => {
-        const v = byId('replayVideo');
-        if (state.freezeActive) { clearFreeze(); v.play().catch(() => {}); return; }
-        if (v.paused) v.play().catch(() => {}); else v.pause();
-      };
-
+      byId('calibrationRecBtn').onclick = startCalibrationRecording;
+      byId('startBtn').onclick = startSeq; byId('stopBtn').onclick = () => stopSeq('Döngü durduruldu.');
+      byId('testSetSoundBtn').onclick = playCommandVoice; byId('testSoundBtn').onclick = () => { playExitSound(); triggerShotFlash(); };
+      byId('modalSaveBtn').onclick = saveCurrentClip; byId('modalCloseBtn').onclick = closeModal; byId('modalRepeatBtn').onclick = () => { closeModal(); startSeq(); };
+      byId('modalPlayPauseBtn').onclick = () => { const v = byId('replayVideo'); if (state.freezeActive) { clearFreeze(); v.play().catch(() => {}); return; } if (v.paused) v.play().catch(() => {}); else v.pause(); };
       byId('framePrevBtn').onclick = () => { clearFreeze(); const v = byId('replayVideo'); v.pause(); v.currentTime = Math.max(0, v.currentTime - 1 / 30); lastSentTime = -1; };
       byId('frameNextBtn').onclick = () => { clearFreeze(); const v = byId('replayVideo'); v.pause(); v.currentTime = Math.min(isNaN(v.duration) ? 0 : v.duration, v.currentTime + 1 / 30); lastSentTime = -1; };
 
       const toggleAnalyze = () => { state.poseOverlayEnabled = !state.poseOverlayEnabled; syncAnalyzeUI(); };
-      byId('liveAnalyzeToggleBtn').onclick = toggleAnalyze;
-      byId('modalAnalyzeToggleBtn').onclick = toggleAnalyze;
-
-      byId('modalManualBtn').onclick = () => {
-        clearFreeze(); state.manualMode = !state.manualMode; state.manualPoints = [];
-        if (state.manualMode) { state.poseOverlayEnabled = true; syncAnalyzeUI(); byId('replayPoseCanvas').classList.add('manual-active'); byId('manualHintPill').classList.remove('hidden'); }
-        else { byId('replayPoseCanvas').classList.remove('manual-active'); byId('manualHintPill').classList.add('hidden'); lastSentTime = -1; }
-      };
-
+      byId('liveAnalyzeToggleBtn').onclick = toggleAnalyze; byId('modalAnalyzeToggleBtn').onclick = toggleAnalyze;
+      byId('modalManualBtn').onclick = () => { clearFreeze(); state.manualMode = !state.manualMode; state.manualPoints = []; byId('replayPoseCanvas').classList.toggle('manual-active', state.manualMode); byId('manualHintPill').classList.toggle('hidden', !state.manualMode); };
       byId('replayPoseCanvas').onclick = (e) => {
         if (!state.manualMode) return;
-        const c = byId('replayPoseCanvas'), v = byId('replayVideo');
-        const rect = c.getBoundingClientRect(), dpr = c.width / Math.max(1, rect.width);
-        const cx = (e.clientX - rect.left) * dpr, cy = (e.clientY - rect.top) * dpr;
-        const vr = getVideoRenderRect(c, v);
-        const nx = Math.max(0, Math.min(1, (cx - vr.x) / Math.max(1, vr.w)));
-        const ny = Math.max(0, Math.min(1, (cy - vr.y) / Math.max(1, vr.h)));
-        if (state.manualPoints.length >= 3) state.manualPoints = [];
-        state.manualPoints.push({ x: nx, y: ny });
+        const c = byId('replayPoseCanvas'), v = byId('replayVideo'), rect = c.getBoundingClientRect(), dpr = c.width / Math.max(1, rect.width);
+        const vr = getVideoRenderRect(c, v), nx = Math.max(0, Math.min(1, ((e.clientX - rect.left) * dpr - vr.x) / Math.max(1, vr.w))), ny = Math.max(0, Math.min(1, ((e.clientY - rect.top) * dpr - vr.y) / Math.max(1, vr.h)));
+        if (state.manualPoints.length >= 3) state.manualPoints = []; state.manualPoints.push({ x: nx, y: ny });
       };
 
-      document.querySelectorAll('.phase-opt').forEach((b) => b.onclick = () => {
-        state.phaseMode = b.dataset.phase;
-        updatePhaseUI();
-        if (state.phaseMode === '1' && state.poseOverlayEnabled) {
-          const lm = state.step1PeakLandmarks || lastLandmarks;
-          const t = state.step1PeakTime || null;
-          triggerFreeze('1. ADIM TRIPLE EXT', t, lm);
-        } else {
-          clearFreeze();
-        }
-      });
-
+      document.querySelectorAll('.phase-opt').forEach((b) => b.onclick = () => { state.phaseMode = b.dataset.phase; updatePhaseUI(); if (state.phaseMode === '1' && state.poseOverlayEnabled) triggerFreeze('1. ADIM TRIPLE EXT', state.step1PeakTime || null, state.step1PeakLandmarks || lastLandmarks); else clearFreeze(); });
       byId('prepInput').oninput = (e) => { state.prepSeconds = Number(e.target.value); byId('prepVal').textContent = state.prepSeconds + ' sn'; };
       byId('recordInput').oninput = (e) => { state.recordSeconds = Number(e.target.value); byId('recordVal').textContent = state.recordSeconds + ' sn'; };
       byId('minDelayInput').oninput = (e) => { state.minRandomDelay = Number(e.target.value); byId('minDelayVal').textContent = state.minRandomDelay.toFixed(1) + ' sn'; };
       byId('maxDelayInput').oninput = (e) => { state.maxRandomDelay = Number(e.target.value); byId('maxDelayVal').textContent = state.maxRandomDelay.toFixed(1) + ' sn'; };
-
-      byId('randomToggleBtn').onclick = () => {
-        state.randomEnabled = !state.randomEnabled;
-        byId('randomToggleBtn').textContent = state.randomEnabled ? 'AÇIK' : 'KAPALI';
-        byId('randomWindowControls').classList.toggle('opacity-40', !state.randomEnabled);
-      };
-
-      document.querySelectorAll('.setmode-opt').forEach((b) => b.onclick = () => {
-        state.setCommandMode = b.dataset.setmode;
-        document.querySelectorAll('.setmode-opt').forEach((x) => x.className = x === b
-          ? 'setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-amber-500 bg-amber-500/20 text-amber-300'
-          : 'setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
-        playCommandVoice();
-      });
-
-      document.querySelectorAll('.sound-opt').forEach((b) => b.onclick = () => {
-        state.soundType = b.dataset.sound;
-        document.querySelectorAll('.sound-opt').forEach((x) => x.className = x === b
-          ? 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300'
-          : 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
-        playExitSound();
-      });
-
-      document.querySelectorAll('.speed-opt, .modal-speed-opt').forEach((b) => b.onclick = () => {
-        state.playbackSpeed = Number(b.dataset.speed || b.dataset.modalSpeed);
-        if (byId('replayVideo')) byId('replayVideo').playbackRate = state.playbackSpeed;
-        if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x';
-        document.querySelectorAll('.speed-opt').forEach((x) => x.className = Number(x.dataset.speed) === state.playbackSpeed
-          ? 'speed-opt py-2 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300'
-          : 'speed-opt py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
-        document.querySelectorAll('.modal-speed-opt').forEach((x) => x.className = Number(x.dataset.modalSpeed) === state.playbackSpeed
-          ? 'modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-emerald-400 bg-emerald-500/25 text-emerald-300'
-          : 'modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-white/15 bg-white/5 text-slate-300');
-      });
+      byId('randomToggleBtn').onclick = () => { state.randomEnabled = !state.randomEnabled; byId('randomToggleBtn').textContent = state.randomEnabled ? 'AÇIK' : 'KAPALI'; byId('randomWindowControls').classList.toggle('opacity-40', !state.randomEnabled); };
+      document.querySelectorAll('.setmode-opt').forEach((b) => b.onclick = () => { state.setCommandMode = b.dataset.setmode; document.querySelectorAll('.setmode-opt').forEach((x) => x.className = x === b ? 'setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-amber-500 bg-amber-500/20 text-amber-300' : 'setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300'); playCommandVoice(); });
+      document.querySelectorAll('.sound-opt').forEach((b) => b.onclick = () => { state.soundType = b.dataset.sound; document.querySelectorAll('.sound-opt').forEach((x) => x.className = x === b ? 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300' : 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300'); playExitSound(); });
+      document.querySelectorAll('.modal-speed-opt').forEach((b) => b.onclick = () => { state.playbackSpeed = Number(b.dataset.modalSpeed); if (byId('replayVideo')) byId('replayVideo').playbackRate = state.playbackSpeed; if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x'; document.querySelectorAll('.modal-speed-opt').forEach((x) => x.className = Number(x.dataset.modalSpeed) === state.playbackSpeed ? 'modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-emerald-400 bg-emerald-500/25 text-emerald-300' : 'modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-white/15 bg-white/5 text-slate-300'); });
 
       const rv = byId('replayVideo');
       if (rv) {
-        rv.addEventListener('seeked', () => {
-          if (state.seekingToPeak) return;
-          if (rv.currentTime < state.prevReplayTime - 0.1 || rv.currentTime < 0.25) resetStep1Tracker();
-          state.prevReplayTime = rv.currentTime; lastSentTime = -1;
-        });
+        rv.addEventListener('seeked', () => { if (!state.seekingToPeak && (rv.currentTime < state.prevReplayTime - 0.1 || rv.currentTime < 0.25)) resetStep1Tracker(); state.prevReplayTime = rv.currentTime; lastSentTime = -1; });
         rv.addEventListener('timeupdate', () => {
           if (state.freezeActive || state.seekingToPeak) return;
           if (rv.currentTime < state.prevReplayTime - 0.2) resetStep1Tracker();
           state.prevReplayTime = rv.currentTime;
-          if (rv.duration > 0) {
-            byId('modalScrubber').value = String((rv.currentTime / rv.duration) * 100);
-            byId('modalCurrentTime').textContent = rv.currentTime.toFixed(1);
-            byId('modalTotalTime').textContent = rv.duration.toFixed(1);
-          }
+          if (rv.duration > 0) { byId('modalScrubber').value = String((rv.currentTime / rv.duration) * 100); byId('modalCurrentTime').textContent = rv.currentTime.toFixed(1); byId('modalTotalTime').textContent = rv.duration.toFixed(1); }
         });
         byId('modalScrubber').oninput = (e) => { clearFreeze(); if (rv.duration > 0) rv.currentTime = (Number(e.target.value) / 100) * rv.duration; };
       }
 
-      bindGyroListeners();
-      updateGyroReadout();
-      syncAnalyzeUI();
-      updatePhaseUI();
+      syncTiltButtonUI(); syncAnalyzeUI(); updatePhaseUI();
     })();
   </script>
 </body>
