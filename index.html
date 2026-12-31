@@ -94,13 +94,22 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.42 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.44 • 01.01</p>
         </div>
       </div>
 
-      <button id="flipCameraBtn" type="button" class="px-3 py-2 rounded-xl bg-[#151c28] border border-slate-700/80 hover:bg-slate-800 active:scale-95 transition flex items-center gap-1.5 text-xs font-bold text-slate-200">
-        <span id="cameraFacingLabel">Arka</span>
-      </button>
+      <div class="flex items-center gap-1.5">
+        <button id="tiltLeftBtn" type="button" aria-pressed="true" title="Yatay / Dikey Mod" class="px-2.5 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/70 text-cyan-200 active:scale-95 transition flex items-center gap-1 text-xs font-bold">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span id="tiltBtnLabel">Yatay Mod</span>
+        </button>
+
+        <button id="flipCameraBtn" type="button" class="px-3 py-2 rounded-xl bg-[#151c28] border border-slate-700/80 hover:bg-slate-800 active:scale-95 transition flex items-center gap-1.5 text-xs font-bold text-slate-200">
+          <span id="cameraFacingLabel">Arka</span>
+        </button>
+      </div>
     </header>
 
     <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#151c28] border border-slate-800 text-[11px]">
@@ -121,7 +130,7 @@
 
     <input id="galleryVideoInput" type="file" accept="video/*" class="hidden" />
 
-    <section class="relative w-full aspect-[9/16] max-h-[68vh] mx-auto rounded-3xl overflow-hidden bg-black border border-slate-800 shadow-2xl">
+    <section id="viewportSection" class="relative w-full aspect-[16/9] mx-auto rounded-3xl overflow-hidden bg-black border border-slate-800 shadow-2xl transition-all duration-200">
       <video id="liveVideo" autoplay playsinline muted class="w-full h-full object-contain bg-black"></video>
       <canvas id="livePoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-10"></canvas>
 
@@ -139,29 +148,29 @@
       <div id="setFlashOverlay" class="pointer-events-none hidden absolute inset-0 bg-amber-400 z-20"></div>
 
       <div id="cameraPlaceholder" class="absolute inset-0 bg-[#151c28]/95 flex flex-col items-center justify-center p-4 text-center z-10">
-        <span id="modeBadge" class="mb-2.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-extrabold uppercase tracking-wider">
-          Sadece Ses Modu
+        <span id="modeBadge" class="mb-2 px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">
+          Yatay Mod · Sadece Ses
         </span>
-        <p id="placeholderTitle" class="text-sm font-bold text-white mb-1">Kamera Hazır Değil</p>
-        <p id="placeholderDesc" class="text-[11px] text-slate-400 mb-3.5 max-w-[260px]">
-          Kamerayı başlatarak çıkışını izleyebilir, galeriden video yükleyebilir veya Sadece Ses Modu ile çalışabilirsin.
+        <p id="placeholderTitle" class="text-sm font-bold text-white mb-0.5">Kamera Hazır Değil</p>
+        <p id="placeholderDesc" class="text-[11px] text-slate-400 mb-3 max-w-[300px]">
+          Kamerayı başlatarak çıkışını izleyebilir veya galeriden video yükleyebilirsin.
         </p>
         <div class="flex flex-wrap items-center justify-center gap-2">
-          <button id="startCameraBtn" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black tracking-wide active:scale-95 transition shadow-lg">
+          <button id="startCameraBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black tracking-wide active:scale-95 transition shadow-lg">
             Kamerayı Başlat
           </button>
-          <button id="uploadGalleryBtn" type="button" class="px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 text-xs font-black tracking-wide active:scale-95 transition">
+          <button id="uploadGalleryBtn" type="button" class="px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 text-xs font-black tracking-wide active:scale-95 transition">
             Galeriden Yükle
           </button>
         </div>
       </div>
 
       <div id="countdownOverlay" class="hidden pointer-events-none absolute inset-0 bg-black/60 backdrop-blur-[1px] flex flex-col items-center justify-center z-20 px-4 text-center">
-        <span id="countdownStatusBadge" class="px-5 py-1.5 rounded-full bg-slate-900/90 border border-slate-600 text-slate-100 text-sm font-black uppercase tracking-widest mb-2">Hazırlık: 7</span>
-        <div id="countdownNumber" class="text-7xl font-black text-white tabular-nums">7</div>
-        <div id="holdIndicator" class="hidden flex flex-col items-center gap-2.5 mt-2">
-          <div class="w-16 h-16 rounded-full border-4 border-amber-400 bg-amber-500/20 flex items-center justify-center hold-pulse">
-            <div class="w-4 h-4 rounded-full bg-amber-300"></div>
+        <span id="countdownStatusBadge" class="px-4 py-1 rounded-full bg-slate-900/90 border border-slate-600 text-slate-100 text-xs font-black uppercase tracking-widest mb-1">Hazırlık: 7</span>
+        <div id="countdownNumber" class="text-6xl font-black text-white tabular-nums">7</div>
+        <div id="holdIndicator" class="hidden flex flex-col items-center gap-2 mt-1">
+          <div class="w-14 h-14 rounded-full border-4 border-amber-400 bg-amber-500/20 flex items-center justify-center hold-pulse">
+            <div class="w-3.5 h-3.5 rounded-full bg-amber-300"></div>
           </div>
           <p class="text-xs font-bold text-amber-200 tracking-wide">Silah sesini bekle...</p>
         </div>
@@ -182,7 +191,7 @@
       </div>
     </section>
 
-    <section class="flex flex-col gap-2.5">
+    <section id="controlsSection" class="flex flex-col gap-2.5">
       <button id="startBtn" type="button" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-400 text-slate-950 font-black text-lg tracking-wider uppercase shadow-lg active:scale-[0.98] transition">
         ▶ BAŞLAT
       </button>
@@ -190,27 +199,9 @@
         ■ DURDUR
       </button>
 
-      <button id="calibrationRecBtn" type="button" class="w-full py-3 rounded-2xl bg-amber-500/15 border border-amber-400/60 text-amber-200 font-extrabold text-xs tracking-wide active:scale-[0.99] transition">
-        ⚡ Otomatik Kalibrasyon (Ses + Flaş, 3 sn)
-      </button>
-
       <button id="uploadGalleryToolbarBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#151c28] border border-cyan-500/40 text-cyan-200 font-bold text-xs tracking-wide active:scale-[0.99] transition">
         Galeriden Video Yükle (Analiz Et)
       </button>
-
-      <button id="tiltLeftBtn" type="button" aria-pressed="false" class="w-full py-3 rounded-2xl bg-[#151c28] border border-slate-700 text-slate-200 font-extrabold text-sm tracking-wide active:scale-[0.99] transition flex items-center justify-center gap-2">
-        <span>←</span>
-        <span>Yatır</span>
-      </button>
-
-      <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-1.5">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-200">Kayıt Gecikmesi Düşümü</span>
-          <span id="lagVal" class="text-xs font-black text-cyan-300 tabular-nums">0 ms</span>
-        </div>
-        <input id="lagInput" type="range" min="0" max="600" value="0" step="5" class="w-full" />
-        <span id="lagHintText" class="text-[10px] text-slate-400">Otomatik kalibrasyon flaş karesini yakalayıp bu sürgüyü kendi günceller.</span>
-      </div>
 
       <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 grid grid-cols-2 gap-3">
         <div>
@@ -286,7 +277,6 @@
   <div id="fullscreenReplayModal" role="dialog" aria-modal="true" aria-label="Ağır Çekim Tekrar">
     <video id="replayVideo" playsinline loop class="w-full h-full object-contain bg-black"></video>
     <canvas id="replayPoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-[5]"></canvas>
-    <canvas id="lumaProbeCanvas" width="64" height="36" class="hidden"></canvas>
 
     <div class="pointer-events-none absolute top-0 left-0 right-0 flex items-start justify-between gap-2 p-3 z-10">
       <div class="flex flex-col items-start gap-1.5 max-w-[66%]">
@@ -301,15 +291,15 @@
       </div>
 
       <div class="pointer-events-auto flex flex-col items-end gap-1.5">
-        <button id="modalAnalyzeToggleBtn" type="button" aria-pressed="true" class="px-3.5 py-1.5 rounded-full bg-emerald-950/90 border border-emerald-400 text-emerald-200 text-xs font-black flex items-center gap-1.5">
+        <button id="modalAnalyzeToggleBtn" type="button" aria-pressed="true" class="px-3.5 py-1.5 rounded-full bg-emerald-950/90 border border-emerald-400 text-emerald-200 text-xs font-black flex items-center gap-1.5 whitespace-nowrap">
           <span id="modalAnalyzeDot" class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
           <span id="modalAnalyzeLabel">Analiz: Açık</span>
         </button>
-        <button id="modalManualBtn" type="button" aria-pressed="false" class="px-3.5 py-1.5 rounded-full bg-black/80 border border-amber-400/60 text-amber-200 text-xs font-extrabold">Manuel 3 Nokta</button>
+        <button id="modalManualBtn" type="button" aria-pressed="false" class="px-3.5 py-1.5 rounded-full bg-black/80 border border-amber-400/60 text-amber-200 text-xs font-extrabold whitespace-nowrap">Manuel 3 Nokta</button>
         <div class="flex items-center gap-1.5">
-          <button id="modalSaveBtn" type="button" class="hidden px-3 py-1.5 rounded-full bg-cyan-400 text-slate-950 text-xs font-black">↓ Kaydet</button>
-          <button id="modalRepeatBtn" type="button" class="px-3 py-1.5 rounded-full bg-emerald-500 text-slate-950 text-xs font-black">↺ Tekrar</button>
-          <button id="modalCloseBtn" type="button" class="w-8 h-8 rounded-full bg-black/75 border border-white/25 text-white text-sm font-bold">✕</button>
+          <button id="modalSaveBtn" type="button" class="hidden px-3 py-1.5 rounded-full bg-cyan-400 text-slate-950 text-xs font-black whitespace-nowrap">↓ Kaydet</button>
+          <button id="modalRepeatBtn" type="button" class="px-3 py-1.5 rounded-full bg-emerald-500 text-slate-950 text-xs font-black whitespace-nowrap">↺ Tekrar</button>
+          <button id="modalCloseBtn" type="button" class="w-8 h-8 rounded-full bg-black/75 border border-white/25 text-white text-sm font-bold flex items-center justify-center">✕</button>
         </div>
       </div>
     </div>
@@ -349,9 +339,8 @@
         soundType: 'gunshot', setCommandMode: 'hazir',
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
-        cameraLagMs: 0, calibrationClipMode: false,
-        recStartPerfMs: null, calibTriggerOffsetMs: 250, calibDetectedMs: null, calibBaselineLuma: null, calibScanning: false,
-        tiltLeftActive: false,
+        cameraLagMs: 280,
+        tiltLeftActive: true,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
         phaseMode: 'auto',
         step1Captured: false, step1PeakScore: -999, step1PeakTime: 0, step1PeakLandmarks: null, step1DropCount: 0,
@@ -365,16 +354,22 @@
       let audioCtx = null, reverbBuffer = null, audioDest = null, mediaStream = null, micStream = null, recorderStream = null;
       let mediaRecorder = null, recordedChunks = [], currentClipBlob = null, currentClipMime = 'video/webm', currentClipUrl = null;
       let preRollTimer = null, prepTimer = null, holdTimer = null, recTimer = null, recStopTimer = null, freezeTimer = null;
-      let poseInstance = null, poseLoading = false, poseBusy = false, rafId = null, calibRafId = null;
+      let poseInstance = null, poseLoading = false, poseBusy = false, rafId = null;
       let lastLandmarks = null, lastSentTime = -1, lastSendMs = 0;
 
       function getActiveRollDeg() { return state.tiltLeftActive ? -90 : 0; }
       function syncTiltButtonUI() {
-        const btn = byId('tiltLeftBtn'); if (!btn) return;
+        const btn = byId('tiltLeftBtn'), lbl = byId('tiltBtnLabel'), sec = byId('viewportSection'), badge = byId('modeBadge');
+        if (!btn) return;
         btn.setAttribute('aria-pressed', String(state.tiltLeftActive));
         btn.className = state.tiltLeftActive
-          ? 'w-full py-3 rounded-2xl bg-cyan-500/20 border border-cyan-400 text-cyan-200 font-extrabold text-sm tracking-wide active:scale-[0.99] transition flex items-center justify-center gap-2'
-          : 'w-full py-3 rounded-2xl bg-[#151c28] border border-slate-700 text-slate-200 font-extrabold text-sm tracking-wide active:scale-[0.99] transition flex items-center justify-center gap-2';
+          ? 'px-2.5 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/70 text-cyan-200 active:scale-95 transition flex items-center gap-1 text-xs font-bold'
+          : 'px-2.5 py-2 rounded-xl bg-[#151c28] border border-slate-700/80 hover:bg-slate-800 active:scale-95 transition flex items-center gap-1 text-xs font-bold text-slate-300';
+        if (lbl) lbl.textContent = state.tiltLeftActive ? 'Yatay Mod' : 'Dikey Mod';
+        if (sec) sec.className = state.tiltLeftActive
+          ? 'relative w-full aspect-[16/9] mx-auto rounded-3xl overflow-hidden bg-black border border-slate-800 shadow-2xl transition-all duration-200'
+          : 'relative w-full aspect-[9/16] max-h-[68vh] mx-auto rounded-3xl overflow-hidden bg-black border border-slate-800 shadow-2xl transition-all duration-200';
+        if (badge) badge.textContent = (state.tiltLeftActive ? 'Yatay Mod' : 'Dikey Mod') + ' · Sadece Ses';
       }
 
       function rotatePtToScene(pt, rollDeg) {
@@ -481,71 +476,10 @@
         else playGunshot();
       }
 
-      async function triggerShotFlash() {
-        triggerFlash('flashOverlay', 'flash-active', 280);
-        const track = mediaStream && mediaStream.getVideoTracks && mediaStream.getVideoTracks()[0];
-        if (!track || typeof track.applyConstraints !== 'function') return;
-        try {
-          await track.applyConstraints({ advanced: [{ torch: true }] });
-          setTimeout(() => { track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); }, 250);
-        } catch (_) {}
-      }
-
       function triggerFlash(id, cls, ms) {
         const el = byId(id); if (!el) return;
         el.classList.remove('hidden', cls); void el.offsetWidth; el.classList.add(cls);
         setTimeout(() => { el.classList.add('hidden'); el.classList.remove(cls); }, ms);
-      }
-
-      function measureFrameLuma(vid) {
-        const c = byId('lumaProbeCanvas');
-        if (!c || !vid || vid.readyState < 2) return null;
-        const ctx = c.getContext('2d', { willReadFrequently: true });
-        try {
-          ctx.drawImage(vid, 0, 0, c.width, c.height);
-          const d = ctx.getImageData(0, 0, c.width, c.height).data;
-          let sum = 0;
-          for (let i = 0; i < d.length; i += 4) sum += (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
-          return sum / (d.length / 4);
-        } catch (_) { return null; }
-      }
-
-      function stopCalibScanner() {
-        if (calibRafId) { cancelAnimationFrame(calibRafId); calibRafId = null; }
-        state.calibScanning = false;
-      }
-
-      function startCalibScanner(vid) {
-        stopCalibScanner();
-        if (!state.calibrationClipMode || !vid) return;
-        state.calibScanning = true;
-        state.calibDetectedMs = null;
-        state.calibBaselineLuma = null;
-        updateReactionPill();
-
-        const step = () => {
-          if (!state.calibScanning || !byId('fullscreenReplayModal').classList.contains('is-open')) { stopCalibScanner(); return; }
-          const luma = measureFrameLuma(vid);
-          const tMs = Math.round((vid.currentTime || 0) * 1000);
-          if (luma !== null) {
-            if (state.calibBaselineLuma === null || tMs < Math.max(80, state.calibTriggerOffsetMs - 100)) {
-              state.calibBaselineLuma = state.calibBaselineLuma === null ? luma : (state.calibBaselineLuma * 0.8 + luma * 0.2);
-            } else if (tMs >= state.calibTriggerOffsetMs && (luma - state.calibBaselineLuma) >= 22) {
-              const rawLag = Math.max(0, tMs - state.calibTriggerOffsetMs);
-              state.calibDetectedMs = rawLag;
-              state.cameraLagMs = Math.min(600, Math.round(rawLag / 5) * 5);
-              byId('lagInput').value = String(state.cameraLagMs);
-              byId('lagVal').textContent = state.cameraLagMs + ' ms';
-              byId('lagHintText').textContent = 'Otomatik ölçüldü: Flaş ' + tMs + ' ms, Tetik ' + state.calibTriggerOffsetMs + ' ms → Gecikme ' + rawLag + ' ms.';
-              updateReactionPill();
-              showToast('Kalibrasyon tamam: Tespit edilen gecikme ~' + rawLag + ' ms (sürgüye işlendi).');
-              stopCalibScanner();
-              return;
-            }
-          }
-          calibRafId = requestAnimationFrame(step);
-        };
-        calibRafId = requestAnimationFrame(step);
       }
 
       function getRecorderMime() {
@@ -554,16 +488,16 @@
         return c.find((m) => MediaRecorder.isTypeSupported(m)) || '';
       }
 
-      function buildClipFilename(mime, isCalib) {
+      function buildClipFilename(mime) {
         const d = new Date(), pad = (n) => String(n).padStart(2, '0');
         const stamp = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '-' + pad(d.getHours()) + '-' + pad(d.getMinutes());
-        return (isCalib ? 'kalibrasyon-ses-flas-' : 'sprint-cikis-') + stamp + '.' + ((mime || '').includes('mp4') ? 'mp4' : 'webm');
+        return 'sprint-cikis-' + stamp + '.' + ((mime || '').includes('mp4') ? 'mp4' : 'webm');
       }
 
       async function saveCurrentClip() {
         if (!currentClipBlob && !currentClipUrl) { showToast('Kaydedilecek video bulunamadı.', 'warning'); return; }
         const mime = currentClipMime || (currentClipBlob && currentClipBlob.type) || 'video/webm';
-        const fileName = buildClipFilename(mime, state.calibrationClipMode);
+        const fileName = buildClipFilename(mime);
         try {
           if (currentClipBlob && navigator.share && navigator.canShare) {
             const file = new File([currentClipBlob], fileName, { type: mime });
@@ -641,7 +575,7 @@
         clearFreeze(); state.step1Captured = false; state.step1PeakScore = -999; state.step1PeakTime = 0; state.step1PeakLandmarks = null; state.step1DropCount = 0; updatePhaseUI();
       }
       function updatePhaseUI() {
-        const tag = state.tiltLeftActive ? 'Yatır (-90°)' : 'Dik (0°)';
+        const tag = state.tiltLeftActive ? 'Yatay (-90°)' : 'Dikey (0°)';
         if (byId('phaseNotePill')) byId('phaseNotePill').textContent = (state.step1Captured ? '1. Adım Yakalandı · ' : '180° Ext · 45° Gövde · ') + tag;
         document.querySelectorAll('.phase-opt').forEach((b) => {
           const active = b.dataset.phase === state.phaseMode;
@@ -651,23 +585,8 @@
 
       function updateReactionPill() {
         const pill = byId('replayReactionPill'); if (!pill) return;
-        if (state.calibrationClipMode) {
-          if (state.calibDetectedMs !== null) {
-            pill.textContent = 'Ölçülen Gecikme: ~' + state.calibDetectedMs + ' ms (Kaydedildi)';
-            pill.className = 'px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-400 text-emerald-200 text-xs font-extrabold tabular-nums';
-          } else if (state.calibScanning) {
-            pill.textContent = 'Flaş taranıyor...';
-            pill.className = 'px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-amber-200 text-xs font-extrabold tabular-nums';
-          } else {
-            pill.textContent = 'Flaş algılanamadı · Gecikme: ' + state.cameraLagMs + ' ms';
-            pill.className = 'px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-amber-200 text-xs font-extrabold tabular-nums';
-          }
-          pill.classList.remove('hidden');
-          return;
-        }
         if (state.reactionMs !== null) {
-          const lagTag = state.cameraLagMs > 0 ? ' -' + state.cameraLagMs + 'ms' : '';
-          pill.textContent = 'Reaksiyon: ~' + state.reactionMs + ' ms' + (state.reactionPart ? ' (' + state.reactionPart + lagTag + ')' : '');
+          pill.textContent = 'Reaksiyon: ~' + state.reactionMs + ' ms' + (state.reactionPart ? ' (' + state.reactionPart + ')' : '');
           pill.className = 'px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-xs font-extrabold tabular-nums';
           pill.classList.remove('hidden');
         } else if (state.shotPerfMs !== null) {
@@ -686,7 +605,7 @@
       }
 
       function measureReactionFromLandmarks(lm) {
-        if (!lm || state.calibrationClipMode || state.reactionMs !== null) return;
+        if (!lm || state.reactionMs !== null) return;
         if (state.shotPerfMs === null) {
           const idx = pickNearestHandIndex(lm);
           if (idx !== null && lm[idx]) { state.trackedHandIdx = idx; state.trackedHandName = idx === 15 ? 'Sol El' : 'Sağ El'; state.baselineHand = { x: lm[idx].x, y: lm[idx].y }; }
@@ -765,7 +684,7 @@
             poseBusy = false; if (!r.poseLandmarks || r.poseLandmarks.length < 29) return;
             lastLandmarks = r.poseLandmarks; measureReactionFromLandmarks(lastLandmarks);
             const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open'), vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
-            if (modalOpen && vid && state.poseOverlayEnabled && !state.freezeActive && !state.seekingToPeak && !state.calibrationClipMode) detectStep1TripleExtension(lastLandmarks, vid.currentTime || 0);
+            if (modalOpen && vid && state.poseOverlayEnabled && !state.freezeActive && !state.seekingToPeak) detectStep1TripleExtension(lastLandmarks, vid.currentTime || 0);
           });
           poseInstance = pose;
         } catch (_) { poseInstance = null; } finally { poseLoading = false; }
@@ -777,8 +696,8 @@
         stopPoseLoop();
         const tick = (nowMs) => {
           const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
-          const needSilentReaction = !modalOpen && mediaStream && state.shotPerfMs !== null && state.reactionMs === null && !state.calibrationClipMode;
-          if ((!state.poseOverlayEnabled && !needSilentReaction) || (modalOpen && state.calibrationClipMode)) { rafId = null; return; }
+          const needSilentReaction = !modalOpen && mediaStream && state.shotPerfMs !== null && state.reactionMs === null;
+          if (!state.poseOverlayEnabled && !needSilentReaction) { rafId = null; return; }
           const canvas = byId(modalOpen ? 'replayPoseCanvas' : 'livePoseCanvas'), vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
           if (modalOpen && state.freezeActive) {
             const pill = byId('freezePill'); if (pill) pill.textContent = state.freezeLabel + ' · ' + Math.max(0, (state.freezeUntilMs - nowMs) / 1000).toFixed(1) + 's';
@@ -806,7 +725,7 @@
         }
         if (modalBtn) {
           modalBtn.setAttribute('aria-pressed', String(on));
-          modalBtn.className = on ? 'px-3.5 py-1.5 rounded-full bg-emerald-950/90 border border-emerald-400 text-emerald-200 text-xs font-black flex items-center gap-1.5' : 'px-3.5 py-1.5 rounded-full bg-black/80 border border-white/25 text-slate-300 text-xs font-extrabold flex items-center gap-1.5';
+          modalBtn.className = on ? 'px-3.5 py-1.5 rounded-full bg-emerald-950/90 border border-emerald-400 text-emerald-200 text-xs font-black flex items-center gap-1.5 whitespace-nowrap' : 'px-3.5 py-1.5 rounded-full bg-black/80 border border-white/25 text-slate-300 text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap';
           byId('modalAnalyzeDot').className = on ? 'w-2 h-2 rounded-full bg-emerald-400 inline-block' : 'w-2 h-2 rounded-full bg-amber-400 inline-block';
           byId('modalAnalyzeLabel').textContent = on ? 'Analiz: Açık' : 'Analiz: Kapalı';
         }
@@ -816,25 +735,22 @@
 
       function openModal(url, fileName, canSave) {
         const modal = byId('fullscreenReplayModal'), vid = byId('replayVideo'); if (!modal || !vid) return;
-        stopCalibScanner(); resetStep1Tracker(); state.prevReplayTime = 0; state.manualPoints = []; state.manualMode = false; lastSentTime = -1;
+        resetStep1Tracker(); state.prevReplayTime = 0; state.manualPoints = []; state.manualMode = false; lastSentTime = -1;
         vid.src = url; vid.muted = false; vid.playbackRate = state.playbackSpeed; vid.currentTime = 0;
         byId('modalSaveBtn').classList.toggle('hidden', !canSave);
         const filePill = byId('replayFilePill');
-        if (fileName) { filePill.textContent = fileName; filePill.classList.remove('hidden'); }
-        else if (state.calibrationClipMode) { filePill.textContent = 'Kalibrasyon Kaydı (Ses + Flaş)'; filePill.classList.remove('hidden'); }
-        else filePill.classList.add('hidden');
+        if (fileName) { filePill.textContent = fileName; filePill.classList.remove('hidden'); } else filePill.classList.add('hidden');
 
         const holdPill = byId('replayHoldPill');
-        if (!fileName && !state.calibrationClipMode && state.lastHoldDurationSec !== null) { holdPill.textContent = 'Bekleme: ' + state.lastHoldDurationSec.toFixed(2) + ' sn'; holdPill.classList.remove('hidden'); }
-        else holdPill.classList.add('hidden');
+        if (!fileName && state.lastHoldDurationSec !== null) { holdPill.textContent = 'Bekleme: ' + state.lastHoldDurationSec.toFixed(2) + ' sn'; holdPill.classList.remove('hidden'); } else holdPill.classList.add('hidden');
 
         if (fileName) byId('replayReactionPill').classList.add('hidden'); else updateReactionPill();
         if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x';
         syncAnalyzeUI(); modal.classList.add('is-open');
-        vid.play().then(() => { if (state.calibrationClipMode) startCalibScanner(vid); }).catch(() => { vid.muted = true; vid.play().then(() => { if (state.calibrationClipMode) startCalibScanner(vid); }).catch(() => {}); });
+        vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
       }
 
-      function closeModal() { stopCalibScanner(); clearFreeze(); stopPoseLoop(); byId('fullscreenReplayModal').classList.remove('is-open'); byId('replayVideo').pause(); if (mediaStream && state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop()); }
+      function closeModal() { clearFreeze(); stopPoseLoop(); byId('fullscreenReplayModal').classList.remove('is-open'); byId('replayVideo').pause(); if (mediaStream && state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop()); }
 
       function buildRecorderStream() {
         const tracks = [];
@@ -860,7 +776,6 @@
               openModal(currentClipUrl, null, true);
             }
           };
-          state.recStartPerfMs = performance.now();
           mediaRecorder.start(100); byId('recBadgeText').textContent = badgeLabel || 'KAYIT'; byId('recordingOverlay').classList.remove('hidden'); return true;
         } catch (_) { return false; }
       }
@@ -872,20 +787,12 @@
         byId('startBtn').classList.remove('hidden'); byId('stopBtn').classList.add('hidden'); if (msg) showToast(msg);
       }
 
-      function startShot(alreadyRecording, durationOverrideSec) {
+      function startShot(alreadyRecording) {
         resetStep1Tracker(); state.shotPerfMs = performance.now(); state.reactionMs = null; state.reactionPart = null;
-        if (mediaStream && !state.calibrationClipMode) ensurePose().then(() => startPoseLoop());
-        const rec = alreadyRecording || beginRecordingSession(state.calibrationClipMode ? 'KALİBRASYON' : 'KAYIT');
-        const delayMs = rec ? state.calibTriggerOffsetMs : 0;
-        setTimeout(() => {
-          state.shotPerfMs = performance.now();
-          playExitSound();
-          triggerShotFlash();
-        }, delayMs);
-
-        const total = (durationOverrideSec || state.recordSeconds) * 1000, start = performance.now();
-        byId('recBadgeText').textContent = rec ? (state.calibrationClipMode ? 'KALİBRASYON' : 'KAYIT') : 'ÇIKIŞ';
-        byId('recordingOverlay').classList.remove('hidden'); byId('recordProgressWrap').classList.remove('hidden');
+        if (mediaStream) ensurePose().then(() => startPoseLoop());
+        playExitSound(); triggerFlash('flashOverlay', 'flash-active', 250);
+        const rec = alreadyRecording || beginRecordingSession('KAYIT'), total = state.recordSeconds * 1000, start = performance.now();
+        byId('recBadgeText').textContent = rec ? 'KAYIT' : 'ÇIKIŞ'; byId('recordingOverlay').classList.remove('hidden'); byId('recordProgressWrap').classList.remove('hidden');
         recTimer = setInterval(() => { const el = performance.now() - start; byId('recordProgressBar').style.width = Math.min(100, (el / total) * 100) + '%'; byId('recordTimeLeft').textContent = Math.max(0, (total - el) / 1000).toFixed(1); }, 80);
         recStopTimer = setTimeout(() => {
           clearInterval(recTimer); byId('recordingOverlay').classList.add('hidden'); byId('recordProgressWrap').classList.add('hidden');
@@ -894,20 +801,8 @@
         }, total);
       }
 
-      function startCalibrationRecording() {
-        ensureAudio(); closeModal(); stopSeq();
-        if (!mediaStream) { showToast('Önce Kamerayı Başlat ile arka kamerayı aç.', 'warning'); return; }
-        state.calibrationClipMode = true;
-        state.calibTriggerOffsetMs = 250;
-        state.calibDetectedMs = null;
-        state.lastHoldDurationSec = null; state.shotPerfMs = null; state.reactionMs = null; state.reactionPart = null;
-        byId('startBtn').classList.add('hidden'); byId('stopBtn').classList.remove('hidden');
-        startShot(false, 2.5);
-      }
-
       function startSeq() {
         ensureAudio(); closeModal(); stopSeq();
-        state.calibrationClipMode = false;
         state.lastHoldDurationSec = null; state.shotPerfMs = null; state.trackedHandIdx = null; state.trackedHandName = null; state.baselineHand = null; state.reactionMs = null; state.reactionPart = null;
         if (mediaStream) ensurePose().then(() => startPoseLoop());
         byId('startBtn').classList.add('hidden'); byId('stopBtn').classList.remove('hidden');
@@ -959,21 +854,19 @@
       byId('startCameraBtn').onclick = startCamera;
       byId('flipCameraBtn').onclick = () => { state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment'; byId('cameraFacingLabel').textContent = state.facingMode === 'environment' ? 'Arka' : 'Ön'; if (mediaStream) startCamera(); };
       byId('tiltLeftBtn').onclick = () => { state.tiltLeftActive = !state.tiltLeftActive; syncTiltButtonUI(); updatePhaseUI(); resetStep1Tracker(); };
-      byId('lagInput').oninput = (e) => { state.cameraLagMs = Number(e.target.value); byId('lagVal').textContent = state.cameraLagMs + ' ms'; updateReactionPill(); };
 
       const pickGallery = () => { ensureAudio(); byId('galleryVideoInput').value = ''; byId('galleryVideoInput').click(); };
       byId('uploadGalleryBtn').onclick = pickGallery; byId('uploadGalleryToolbarBtn').onclick = pickGallery;
       byId('galleryVideoInput').onchange = () => {
         const f = byId('galleryVideoInput').files && byId('galleryVideoInput').files[0]; if (!f) return;
         if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
-        state.calibrationClipMode = false; state.lastHoldDurationSec = null; state.reactionMs = null; state.reactionPart = null;
+        state.lastHoldDurationSec = null; state.reactionMs = null; state.reactionPart = null;
         currentClipBlob = f; currentClipMime = f.type || 'video/mp4'; currentClipUrl = URL.createObjectURL(f);
         openModal(currentClipUrl, f.name, false);
       };
 
-      byId('calibrationRecBtn').onclick = startCalibrationRecording;
       byId('startBtn').onclick = startSeq; byId('stopBtn').onclick = () => stopSeq('Döngü durduruldu.');
-      byId('testSetSoundBtn').onclick = playCommandVoice; byId('testSoundBtn').onclick = () => { playExitSound(); triggerShotFlash(); };
+      byId('testSetSoundBtn').onclick = playCommandVoice; byId('testSoundBtn').onclick = playExitSound;
       byId('modalSaveBtn').onclick = saveCurrentClip; byId('modalCloseBtn').onclick = closeModal; byId('modalRepeatBtn').onclick = () => { closeModal(); startSeq(); };
       byId('modalPlayPauseBtn').onclick = () => { const v = byId('replayVideo'); if (state.freezeActive) { clearFreeze(); v.play().catch(() => {}); return; } if (v.paused) v.play().catch(() => {}); else v.pause(); };
       byId('framePrevBtn').onclick = () => { clearFreeze(); const v = byId('replayVideo'); v.pause(); v.currentTime = Math.max(0, v.currentTime - 1 / 30); lastSentTime = -1; };
