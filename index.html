@@ -21,6 +21,51 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    /* Varsayilan Yatay Mod: Telefon yan tutuldugunda tum ekran goruntu alani, asagida kontroller */
+    body.mode-landscape #appShell {
+      width: 100vw;
+      max-width: none;
+      padding: 0 0 36px 0;
+      gap: 12px;
+    }
+    body.mode-landscape #compactHeader {
+      padding: 8px 12px 0 12px;
+    }
+    body.mode-landscape #viewportSection {
+      width: 100vw;
+      height: 100dvh;
+      max-height: none;
+      aspect-ratio: auto;
+      border-radius: 0;
+      border-left: 0;
+      border-right: 0;
+    }
+    body.mode-landscape #controlsSection {
+      width: 100%;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 0 12px;
+    }
+
+    /* Dikey Mod: Klasik dikey akis */
+    body.mode-portrait #appShell {
+      width: 100%;
+      max-width: 448px;
+      margin: 0 auto;
+      padding: 12px 12px 36px 12px;
+      gap: 12px;
+    }
+    body.mode-portrait #viewportSection {
+      width: 100%;
+      aspect-ratio: 9 / 16;
+      max-height: 68dvh;
+      border-radius: 24px;
+    }
+    body.mode-portrait #controlsSection {
+      width: 100%;
+      padding: 0;
+    }
+
     @keyframes startFlash { 0% { opacity: 0.96; } 100% { opacity: 0; } }
     .flash-active { animation: startFlash 0.25s ease-out forwards; }
 
@@ -83,66 +128,87 @@
     #replayPoseCanvas.manual-active { pointer-events: auto; cursor: crosshair; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
-  <div class="w-full max-w-md mx-auto flex flex-col min-h-screen p-3 pb-8 gap-3">
-    <header class="flex items-center justify-between px-1">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m5-2a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
+<body class="min-h-screen flex flex-col mode-landscape">
+  <div id="appShell" class="flex flex-col min-h-screen">
+    <div id="compactHeader" class="flex flex-col gap-2">
+      <header class="flex items-center justify-between px-1">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m5-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
+            <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.45 • 01.01</p>
+          </div>
         </div>
-        <div>
-          <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.44 • 01.01</p>
-        </div>
-      </div>
 
-      <div class="flex items-center gap-1.5">
-        <button id="tiltLeftBtn" type="button" aria-pressed="true" title="Yatay / Dikey Mod" class="px-2.5 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/70 text-cyan-200 active:scale-95 transition flex items-center gap-1 text-xs font-bold">
+        <button id="orientationHeaderBtn" type="button" aria-pressed="true" class="px-3 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/70 text-cyan-200 active:scale-95 transition flex items-center gap-1.5 text-xs font-bold whitespace-nowrap">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
-          <span id="tiltBtnLabel">Yatay Mod</span>
+          <span id="headerModeLabel">Yatay Mod</span>
         </button>
+      </header>
 
-        <button id="flipCameraBtn" type="button" class="px-3 py-2 rounded-xl bg-[#151c28] border border-slate-700/80 hover:bg-slate-800 active:scale-95 transition flex items-center gap-1.5 text-xs font-bold text-slate-200">
-          <span id="cameraFacingLabel">Arka</span>
-        </button>
+      <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#151c28] border border-slate-800 text-[11px]">
+        <div class="flex items-center gap-1.5 text-slate-300">
+          <span id="audioDot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+          <span id="audioStateText">Ses: Hazır</span>
+        </div>
+        <div class="flex items-center gap-1.5 text-slate-300">
+          <span id="cameraDot" class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span>
+          <span id="cameraStateText">Sadece Ses Modu</span>
+        </div>
       </div>
-    </header>
 
-    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#151c28] border border-slate-800 text-[11px]">
-      <div class="flex items-center gap-1.5 text-slate-300">
-        <span id="audioDot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
-        <span id="audioStateText">Ses: Hazır</span>
+      <div id="toastBox" class="hidden rounded-2xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-xs font-semibold text-slate-100 flex items-start justify-between gap-2 shadow-lg">
+        <span id="toastText">Bilgi</span>
+        <button id="dismissToastBtn" type="button" class="text-slate-300 hover:text-white font-bold text-base leading-none px-1">&times;</button>
       </div>
-      <div class="flex items-center gap-1.5 text-slate-300">
-        <span id="cameraDot" class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span>
-        <span id="cameraStateText">Sadece Ses Modu</span>
-      </div>
-    </div>
-
-    <div id="toastBox" class="hidden rounded-2xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-xs font-semibold text-slate-100 flex items-start justify-between gap-2 shadow-lg">
-      <span id="toastText">Bilgi</span>
-      <button id="dismissToastBtn" type="button" class="text-slate-300 hover:text-white font-bold text-base leading-none px-1">&times;</button>
     </div>
 
     <input id="galleryVideoInput" type="file" accept="video/*" class="hidden" />
 
-    <section id="viewportSection" class="relative w-full aspect-[16/9] mx-auto rounded-3xl overflow-hidden bg-black border border-slate-800 shadow-2xl transition-all duration-200">
+    <section id="viewportSection" class="relative overflow-hidden bg-black border border-slate-800 shadow-2xl transition-all duration-200">
       <video id="liveVideo" autoplay playsinline muted class="w-full h-full object-contain bg-black"></video>
       <canvas id="livePoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-10"></canvas>
 
+      <!-- Sol üst köşe: Küçük kamera değişim ikonu (Ön/Arka) -->
       <button
-        id="liveAnalyzeToggleBtn"
+        id="flipCameraCornerBtn"
         type="button"
-        aria-pressed="true"
-        class="hidden absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-[10px] font-bold text-slate-200/85 hover:bg-black/75 active:scale-95 transition flex items-center gap-1.5 backdrop-blur-[2px]"
+        title="Ön / Arka Kamera Değiştir"
+        aria-label="Ön / Arka Kamera Değiştir"
+        class="absolute top-3 left-3 z-20 w-9 h-9 rounded-full bg-black/65 border border-white/20 text-slate-100 hover:bg-black/85 active:scale-95 transition flex items-center justify-center backdrop-blur-[2px]"
       >
-        <span id="liveAnalyzeDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
-        <span id="liveAnalyzeLabel">Analiz: Açık</span>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 16l-4-4m0 0l4-4m-4 4h18m-4 4l4 4m0 0l-4 4m4-4H3" />
+        </svg>
       </button>
+
+      <!-- Sağ üst köşe: Yatay/Dikey Mod + Analiz -->
+      <div class="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+        <button
+          id="orientationOverlayBtn"
+          type="button"
+          aria-pressed="true"
+          class="px-2.5 py-1 rounded-full bg-cyan-950/80 border border-cyan-400/60 text-[10px] font-extrabold text-cyan-200 hover:bg-cyan-900/90 active:scale-95 transition backdrop-blur-[2px]"
+        >
+          <span id="overlayModeLabel">Yatay</span>
+        </button>
+
+        <button
+          id="liveAnalyzeToggleBtn"
+          type="button"
+          aria-pressed="true"
+          class="hidden px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-[10px] font-bold text-slate-200/85 hover:bg-black/75 active:scale-95 transition flex items-center gap-1.5 backdrop-blur-[2px]"
+        >
+          <span id="liveAnalyzeDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+          <span id="liveAnalyzeLabel">Analiz: Açık</span>
+        </button>
+      </div>
 
       <div id="flashOverlay" class="pointer-events-none hidden absolute inset-0 bg-white z-30"></div>
       <div id="setFlashOverlay" class="pointer-events-none hidden absolute inset-0 bg-amber-400 z-20"></div>
@@ -152,8 +218,8 @@
           Yatay Mod · Sadece Ses
         </span>
         <p id="placeholderTitle" class="text-sm font-bold text-white mb-0.5">Kamera Hazır Değil</p>
-        <p id="placeholderDesc" class="text-[11px] text-slate-400 mb-3 max-w-[300px]">
-          Kamerayı başlatarak çıkışını izleyebilir veya galeriden video yükleyebilirsin.
+        <p id="placeholderDesc" class="text-[11px] text-slate-400 mb-3 max-w-[320px]">
+          Telefonu yatay tutarak tam ekran çekim yapabilir veya aşağı kaydırıp kontrolleri kullanabilirsin.
         </p>
         <div class="flex flex-wrap items-center justify-center gap-2">
           <button id="startCameraBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black tracking-wide active:scale-95 transition shadow-lg">
@@ -176,7 +242,7 @@
         </div>
       </div>
 
-      <div id="recordingOverlay" class="hidden pointer-events-none absolute top-3 left-3 right-28 flex items-center justify-between z-20">
+      <div id="recordingOverlay" class="hidden pointer-events-none absolute top-3 left-14 right-32 flex items-center justify-between z-20">
         <div id="recBadge" class="flex items-center gap-2 px-3 py-1 rounded-full bg-red-600/95 text-white text-xs font-black tracking-wide shadow-lg">
           <span class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span>
           <span id="recBadgeText">KAYIT</span>
@@ -340,7 +406,7 @@
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         cameraLagMs: 280,
-        tiltLeftActive: true,
+        landscapeMode: true, // Varsayilan: Yatay Mod
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
         phaseMode: 'auto',
         step1Captured: false, step1PeakScore: -999, step1PeakTime: 0, step1PeakLandmarks: null, step1DropCount: 0,
@@ -357,19 +423,40 @@
       let poseInstance = null, poseLoading = false, poseBusy = false, rafId = null;
       let lastLandmarks = null, lastSentTime = -1, lastSendMs = 0;
 
-      function getActiveRollDeg() { return state.tiltLeftActive ? -90 : 0; }
-      function syncTiltButtonUI() {
-        const btn = byId('tiltLeftBtn'), lbl = byId('tiltBtnLabel'), sec = byId('viewportSection'), badge = byId('modeBadge');
-        if (!btn) return;
-        btn.setAttribute('aria-pressed', String(state.tiltLeftActive));
-        btn.className = state.tiltLeftActive
-          ? 'px-2.5 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/70 text-cyan-200 active:scale-95 transition flex items-center gap-1 text-xs font-bold'
-          : 'px-2.5 py-2 rounded-xl bg-[#151c28] border border-slate-700/80 hover:bg-slate-800 active:scale-95 transition flex items-center gap-1 text-xs font-bold text-slate-300';
-        if (lbl) lbl.textContent = state.tiltLeftActive ? 'Yatay Mod' : 'Dikey Mod';
-        if (sec) sec.className = state.tiltLeftActive
-          ? 'relative w-full aspect-[16/9] mx-auto rounded-3xl overflow-hidden bg-black border border-slate-800 shadow-2xl transition-all duration-200'
-          : 'relative w-full aspect-[9/16] max-h-[68vh] mx-auto rounded-3xl overflow-hidden bg-black border border-slate-800 shadow-2xl transition-all duration-200';
-        if (badge) badge.textContent = (state.tiltLeftActive ? 'Yatay Mod' : 'Dikey Mod') + ' · Sadece Ses';
+      function getActiveRollDeg() { return state.landscapeMode ? -90 : 0; }
+
+      async function tryLockDeviceOrientation(mode) {
+        try {
+          if (screen.orientation && typeof screen.orientation.lock === 'function') {
+            await screen.orientation.lock(mode);
+          }
+        } catch (_) {}
+      }
+
+      function syncOrientationUI() {
+        const isLand = state.landscapeMode;
+        document.body.classList.toggle('mode-landscape', isLand);
+        document.body.classList.toggle('mode-portrait', !isLand);
+
+        const hBtn = byId('orientationHeaderBtn');
+        const hLbl = byId('headerModeLabel');
+        const oBtn = byId('orientationOverlayBtn');
+        const oLbl = byId('overlayModeLabel');
+        const badge = byId('modeBadge');
+
+        if (hBtn) hBtn.setAttribute('aria-pressed', String(isLand));
+        if (oBtn) oBtn.setAttribute('aria-pressed', String(isLand));
+        if (hLbl) hLbl.textContent = isLand ? 'Yatay Mod' : 'Dikey Mod';
+        if (oLbl) oLbl.textContent = isLand ? 'Yatay' : 'Dikey';
+        if (badge) badge.textContent = (isLand ? 'Yatay Mod' : 'Dikey Mod') + ' · Sadece Ses';
+      }
+
+      function toggleOrientationMode() {
+        state.landscapeMode = !state.landscapeMode;
+        syncOrientationUI();
+        updatePhaseUI();
+        resetStep1Tracker();
+        tryLockDeviceOrientation(state.landscapeMode ? 'landscape' : 'portrait');
       }
 
       function rotatePtToScene(pt, rollDeg) {
@@ -575,7 +662,7 @@
         clearFreeze(); state.step1Captured = false; state.step1PeakScore = -999; state.step1PeakTime = 0; state.step1PeakLandmarks = null; state.step1DropCount = 0; updatePhaseUI();
       }
       function updatePhaseUI() {
-        const tag = state.tiltLeftActive ? 'Yatay (-90°)' : 'Dikey (0°)';
+        const tag = state.landscapeMode ? 'Yatay (-90°)' : 'Dikey (0°)';
         if (byId('phaseNotePill')) byId('phaseNotePill').textContent = (state.step1Captured ? '1. Adım Yakalandı · ' : '180° Ext · 45° Gövde · ') + tag;
         document.querySelectorAll('.phase-opt').forEach((b) => {
           const active = b.dataset.phase === state.phaseMode;
@@ -719,7 +806,7 @@
         const on = state.poseOverlayEnabled, liveBtn = byId('liveAnalyzeToggleBtn'), modalBtn = byId('modalAnalyzeToggleBtn');
         if (liveBtn) {
           liveBtn.setAttribute('aria-pressed', String(on));
-          liveBtn.className = (mediaStream ? '' : 'hidden ') + 'absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full ' + (on ? 'bg-emerald-950/75 border-emerald-400/60 text-emerald-200' : 'bg-black/55 border-white/15 text-slate-300') + ' border text-[10px] font-bold flex items-center gap-1.5';
+          liveBtn.className = (mediaStream ? '' : 'hidden ') + 'px-2.5 py-1 rounded-full ' + (on ? 'bg-emerald-950/75 border-emerald-400/60 text-emerald-200' : 'bg-black/55 border-white/15 text-slate-300') + ' border text-[10px] font-bold flex items-center gap-1.5 backdrop-blur-[2px]';
           byId('liveAnalyzeDot').className = on ? 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block' : 'w-1.5 h-1.5 rounded-full bg-slate-400 inline-block';
           byId('liveAnalyzeLabel').textContent = on ? 'Analiz: Açık' : 'Analiz: Kapalı';
         }
@@ -852,8 +939,13 @@
 
       byId('dismissToastBtn').onclick = () => byId('toastBox').classList.add('hidden');
       byId('startCameraBtn').onclick = startCamera;
-      byId('flipCameraBtn').onclick = () => { state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment'; byId('cameraFacingLabel').textContent = state.facingMode === 'environment' ? 'Arka' : 'Ön'; if (mediaStream) startCamera(); };
-      byId('tiltLeftBtn').onclick = () => { state.tiltLeftActive = !state.tiltLeftActive; syncTiltButtonUI(); updatePhaseUI(); resetStep1Tracker(); };
+      byId('flipCameraCornerBtn').onclick = () => {
+        state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+        if (mediaStream) startCamera();
+        else showToast(state.facingMode === 'environment' ? 'Kamera: Arka seçildi.' : 'Kamera: Ön seçildi.');
+      };
+      byId('orientationHeaderBtn').onclick = toggleOrientationMode;
+      byId('orientationOverlayBtn').onclick = toggleOrientationMode;
 
       const pickGallery = () => { ensureAudio(); byId('galleryVideoInput').value = ''; byId('galleryVideoInput').click(); };
       byId('uploadGalleryBtn').onclick = pickGallery; byId('uploadGalleryToolbarBtn').onclick = pickGallery;
@@ -904,7 +996,7 @@
         byId('modalScrubber').oninput = (e) => { clearFreeze(); if (rv.duration > 0) rv.currentTime = (Number(e.target.value) / 100) * rv.duration; };
       }
 
-      syncTiltButtonUI(); syncAnalyzeUI(); updatePhaseUI();
+      syncOrientationUI(); syncAnalyzeUI(); updatePhaseUI();
     })();
   </script>
 </body>
