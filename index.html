@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.27 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.28 • 31.12</p>
         </div>
       </div>
 
@@ -285,7 +285,7 @@
           <span id="replayReactionPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-xs font-extrabold tabular-nums">Reaksiyon: ~0 ms</span>
         </div>
         <span id="replayFilePill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-[11px] font-bold truncate max-w-full">video.mp4</span>
-        <span id="freezePill" class="hidden px-3 py-1 rounded-full bg-black/85 border border-emerald-400/60 text-white text-xs font-black tabular-nums">DİKKAT · 1.0s</span>
+        <span id="freezePill" class="hidden px-3 py-1 rounded-full bg-black/85 border border-emerald-400/60 text-white text-xs font-black tabular-nums">DİKKAT · 1.5s</span>
         <span id="manualHintPill" class="hidden px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold">Manuel: Omuz → Kalça → Diz dokun</span>
       </div>
 
@@ -333,10 +333,14 @@
     (function () {
       const COLORS = { green: '#10b981', yellow: '#f59e0b', red: '#ef4444' };
 
+      // Ortak tolerans kuralı: ±10° Yeşil, ±10..20° Sarı, >20° Kırmızı
+      const TOL_GREEN = 10;
+      const TOL_YELLOW = 20;
+
       const PHASE_TARGETS = {
-        kurulum: { name: 'Kurulum', short: 'KRL', torsoMin: 18, torsoMax: 48, torsoTol: 10, extMin: 0, extIdeal: 0, checkExt: false, armMin: 120, armMax: 180, armTol: 15, freezeSec: 1.2 },
-        hazir:   { name: 'Dikkat',  short: 'DİKKAT', torsoMin: 20, torsoMax: 52, torsoTol: 10, extMin: 0, extIdeal: 0, checkExt: false, armMin: 125, armMax: 180, armTol: 15, freezeSec: 1.5 },
-        '1':     { name: 'Adım 1',  short: 'A1',  torsoMin: 35, torsoMax: 62, torsoTol: 10, extMin: 148, extIdeal: 166, checkExt: true, armMin: 60, armMax: 125, armTol: 15, freezeSec: 2.2 }
+        kurulum: { name: 'Kurulum', short: 'KRL', torsoIdeal: 34, extIdeal: 120, checkExt: false, armIdeal: 150, freezeSec: 1.2 },
+        hazir:   { name: 'Dikkat',  short: 'DİKKAT', torsoIdeal: 38, extIdeal: 135, checkExt: false, armIdeal: 152, freezeSec: 1.5 },
+        '1':     { name: 'Adım 1',  short: 'A1', torsoIdeal: 48, extIdeal: 168, checkExt: true,  armIdeal: 92,  freezeSec: 2.2 }
       };
 
       const state = {
@@ -346,16 +350,18 @@
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
         phaseMode: 'auto', phaseKey: 'kurulum',
+        // Dikkat (tepe kalça)
         baseHipY: null,
         hipLiftStarted: false,
         hipPeakY: 999,
         hipPeakTime: 0,
         hipPeakLandmarks: null,
         hipDropCount: 0,
-        extPeakDeg: 0,
-        extPeakTime: 0,
-        extPeakLandmarks: null,
-        extDropCount: 0,
+        // Adım 1 (toe-off / parmak ucu ayrılma anı)
+        toeOffScorePeak: -999,
+        toeOffTime: 0,
+        toeOffLandmarks: null,
+        toeOffDropCount: 0,
         seekingToPeak: false,
         lastStepTime: 0, prevReplayTime: 0,
         shotPerfMs: null, trackedHandIdx: null, trackedHandName: null,
@@ -578,6 +584,14 @@
         return Math.round((Math.atan2(dx, dy) * 180) / Math.PI);
       }
 
+      // ±10° Yeşil, ±10..20° Sarı, >20° Kırmızı
+      function rateAngleByTarget(value, ideal) {
+        const diff = Math.abs(value - ideal);
+        if (diff <= TOL_GREEN) return COLORS.green;
+        if (diff <= TOL_YELLOW) return COLORS.yellow;
+        return COLORS.red;
+      }
+
       function drawJointDot(ctx, x, y, color, r) {
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fillStyle = color; ctx.fill();
@@ -619,7 +633,7 @@
         const target = PHASE_TARGETS[phaseKey] || PHASE_TARGETS.kurulum;
         const pill = byId('freezePill');
         if (pill) {
-          pill.textContent = target.short + ' TEPE · ' + durationSec.toFixed(1) + 's';
+          pill.textContent = (phaseKey === '1' ? 'A1 TOE-OFF' : target.short + ' TEPE') + ' · ' + durationSec.toFixed(1) + 's';
           pill.classList.remove('hidden');
         }
 
@@ -660,10 +674,10 @@
         state.hipPeakTime = 0;
         state.hipPeakLandmarks = null;
         state.hipDropCount = 0;
-        state.extPeakDeg = 0;
-        state.extPeakTime = 0;
-        state.extPeakLandmarks = null;
-        state.extDropCount = 0;
+        state.toeOffScorePeak = -999;
+        state.toeOffTime = 0;
+        state.toeOffLandmarks = null;
+        state.toeOffDropCount = 0;
         state.lastStepTime = 0;
         state.freezeTriggered = {};
         updatePhaseUI();
@@ -674,7 +688,7 @@
         const target = PHASE_TARGETS[key] || PHASE_TARGETS.kurulum;
         if (byId('phaseNotePill')) {
           byId('phaseNotePill').textContent = state.phaseMode === 'auto'
-            ? (state.phaseKey === 'kurulum' ? 'Oto · Tepe DİKKAT+A1' : 'Oto · ' + target.name)
+            ? (state.phaseKey === 'kurulum' ? 'Oto · DİKKAT+Toe-Off' : 'Oto · ' + target.name)
             : target.name;
         }
         document.querySelectorAll('.phase-opt').forEach((b) => {
@@ -731,6 +745,18 @@
         }
       }
 
+      // Adım 1 (Toe-Off): Takozdan son çıkan (en gerideki) ayağın bacak uzaması + yerden kalkma skoru
+      function computeToeOffScore(lm) {
+        const trailingLeft = lm[27].x <= lm[28].x;
+        const hp = trailingLeft ? lm[23] : lm[24];
+        const kn = trailingLeft ? lm[25] : lm[26];
+        const an = trailingLeft ? lm[27] : lm[28];
+        const extDeg = computeAngleDeg(hp, kn, an);
+        // Ekranda y küçüldükçe ayak yukarı kalkar; bacak uzamasıyla birleştirilir
+        const liftScore = (1 - an.y) * 120;
+        return extDeg + liftScore;
+      }
+
       function updateAutoPhase(lm, videoTime, isReplay) {
         if (!state.poseOverlayEnabled || state.phaseMode !== 'auto' || state.seekingToPeak || !lm || lm.length < 29) return;
         const leftHip = lm[23], rightHip = lm[24];
@@ -746,6 +772,7 @@
           state.baseHipY = hipY;
         }
 
+        // 1) DİKKAT: Tepe kalça
         if (state.phaseKey === 'kurulum' && !state.freezeTriggered.hazir) {
           if (!state.hipLiftStarted && (state.baseHipY - hipY) > 0.032) {
             state.hipLiftStarted = true;
@@ -780,52 +807,37 @@
           return;
         }
 
+        // 2) ADIM 1: Takozdan son çıkan ayağın parmak ucu ayrılma (toe-off) tepe karesi
         if (state.phaseKey === 'hazir' && !state.freezeTriggered['1'] && (videoTime - state.lastStepTime) > 0.12) {
-          const leftExt = computeAngleDeg(leftHip, leftKnee, leftAnkle);
-          const rightExt = computeAngleDeg(rightHip, rightKnee, rightAnkle);
-          const extDeg = Math.max(leftExt, rightExt);
+          const trailingLeft = leftAnkle.x <= rightAnkle.x;
+          const hp = trailingLeft ? leftHip : rightHip;
+          const kn = trailingLeft ? leftKnee : rightKnee;
+          const an = trailingLeft ? leftAnkle : rightAnkle;
+          const extDeg = computeAngleDeg(hp, kn, an);
+          const score = computeToeOffScore(lm);
 
-          if (extDeg >= 145) {
-            if (extDeg >= state.extPeakDeg - 1) {
-              if (extDeg > state.extPeakDeg) {
-                state.extPeakDeg = extDeg;
-                state.extPeakTime = videoTime;
-                state.extPeakLandmarks = lm.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility }));
+          if (extDeg >= 142) {
+            if (score >= state.toeOffScorePeak - 0.5) {
+              if (score > state.toeOffScorePeak) {
+                state.toeOffScorePeak = score;
+                state.toeOffTime = videoTime;
+                state.toeOffLandmarks = lm.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility }));
               }
-              state.extDropCount = 0;
-            } else if ((state.extPeakDeg - extDeg) >= 3) {
-              state.extDropCount += 1;
-              if (state.extDropCount >= 2 && state.extPeakDeg >= 148) {
+              state.toeOffDropCount = 0;
+            } else if ((state.toeOffScorePeak - score) >= 3.5) {
+              state.toeOffDropCount += 1;
+              if (state.toeOffDropCount >= 2) {
                 state.phaseKey = '1';
-                state.lastStepTime = state.extPeakTime || videoTime;
+                state.lastStepTime = state.toeOffTime || videoTime;
                 state.freezeTriggered['1'] = true;
                 updatePhaseUI();
                 if (isReplay) {
-                  triggerFreezeAtPeak('1', PHASE_TARGETS['1'].freezeSec, state.extPeakTime, state.extPeakLandmarks);
+                  triggerFreezeAtPeak('1', PHASE_TARGETS['1'].freezeSec, state.toeOffTime, state.toeOffLandmarks);
                 }
               }
             }
           }
         }
-      }
-
-      function rateTorso(torsoDeg, t) {
-        if (torsoDeg >= t.torsoMin && torsoDeg <= t.torsoMax) return COLORS.green;
-        if (torsoDeg >= t.torsoMin - t.torsoTol && torsoDeg <= t.torsoMax + t.torsoTol) return COLORS.yellow;
-        return COLORS.red;
-      }
-
-      function rateTripleExtension(extDeg, t) {
-        if (!t.checkExt) return COLORS.green;
-        if (extDeg >= t.extIdeal) return COLORS.green;
-        if (extDeg >= t.extMin) return COLORS.yellow;
-        return COLORS.red;
-      }
-
-      function rateArm(elbowDeg, t) {
-        if (elbowDeg >= t.armMin && elbowDeg <= t.armMax) return COLORS.green;
-        if (elbowDeg >= t.armMin - t.armTol && elbowDeg <= t.armMax + t.armTol) return COLORS.yellow;
-        return COLORS.red;
       }
 
       function drawReferenceStyleOverlay(canvas, video, lm) {
@@ -836,9 +848,9 @@
         const r = getVideoRenderRect(canvas, video);
         const px = (p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h });
 
-        const leftStance = lm[27].y >= lm[28].y;
-        const stSh = leftStance ? lm[11] : lm[12], stHp = leftStance ? lm[23] : lm[24], stKn = leftStance ? lm[25] : lm[26], stAn = leftStance ? lm[27] : lm[28];
-        const swHp = leftStance ? lm[24] : lm[23], swKn = leftStance ? lm[26] : lm[25], swAn = leftStance ? lm[28] : lm[27];
+        const trailingLeft = lm[27].x <= lm[28].x;
+        const stSh = trailingLeft ? lm[11] : lm[12], stHp = trailingLeft ? lm[23] : lm[24], stKn = trailingLeft ? lm[25] : lm[26], stAn = trailingLeft ? lm[27] : lm[28];
+        const swHp = trailingLeft ? lm[24] : lm[23], swKn = trailingLeft ? lm[26] : lm[25], swAn = trailingLeft ? lm[28] : lm[27];
 
         const lSh = px(lm[11]), lEl = px(lm[13]), lWr = px(lm[15]);
         const rSh = px(lm[12]), rEl = px(lm[14]), rWr = px(lm[16]);
@@ -854,10 +866,10 @@
         const lArmAngle = computeAngleDeg(lm[11], lm[13], lm[15]);
         const rArmAngle = computeAngleDeg(lm[12], lm[14], lm[16]);
 
-        const torsoColor = rateTorso(torsoLean, target);
-        const extColor = rateTripleExtension(extAngle, target);
-        const lArmColor = rateArm(lArmAngle, target);
-        const rArmColor = rateArm(rArmAngle, target);
+        const torsoColor = rateAngleByTarget(torsoLean, target.torsoIdeal);
+        const extColor = target.checkExt ? rateAngleByTarget(extAngle, target.extIdeal) : COLORS.green;
+        const lArmColor = rateAngleByTarget(lArmAngle, target.armIdeal);
+        const rArmColor = rateAngleByTarget(rArmAngle, target.armIdeal);
 
         const lw = Math.max(4, Math.round(Math.min(r.w, r.h) * 0.007));
         const dr = Math.max(5, Math.round(lw * 1.15));
@@ -948,7 +960,7 @@
             const rem = Math.max(0, (state.freezeUntilMs - nowMs) / 1000);
             const t = PHASE_TARGETS[state.freezePhase] || PHASE_TARGETS.kurulum;
             const pill = byId('freezePill');
-            if (pill) pill.textContent = t.short + ' TEPE · ' + rem.toFixed(1) + 's';
+            if (pill) pill.textContent = (state.freezePhase === '1' ? 'A1 TOE-OFF' : t.short + ' TEPE') + ' · ' + rem.toFixed(1) + 's';
             if (lastLandmarks && canvas && vid) drawReferenceStyleOverlay(canvas, vid, lastLandmarks);
             rafId = requestAnimationFrame(tick);
             return;
