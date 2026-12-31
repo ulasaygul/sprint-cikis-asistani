@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.29 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.30 • 31.12</p>
         </div>
       </div>
 
@@ -307,7 +307,7 @@
       <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/80 border border-white/15 rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-center gap-1.5">
         <button type="button" data-phase="auto" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200">Oto (1. Adım)</button>
         <button type="button" data-phase="1" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 1 (2sn)</button>
-        <span id="phaseNotePill" class="text-[10px] font-bold text-slate-300 px-1.5">180° Ext · 45° Gövde</span>
+        <span id="phaseNotePill" class="text-[10px] font-bold text-slate-300 px-1.5">180° Ext · 45° Gövde · 10cm Topuk</span>
       </div>
 
       <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/80 border border-white/15 rounded-2xl px-3 py-2 flex items-center gap-2">
@@ -341,6 +341,10 @@
       const TARGET_GROUND_DEG = 45;    // Gövdenin yere göre ideal eğimi
       const FREEZE_DURATION_SEC = 2.0; // Sadece 1. adımda 2 saniye durdur
 
+      // İlk 3 adımda düşük topuk sınırı (~10 cm referanslı normalize yükseklik)
+      const HEEL_LIMIT_CM = 10;
+      const HEEL_LIMIT_NORM = 0.062;
+
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
         soundType: 'gunshot', setCommandMode: 'hazir',
@@ -354,6 +358,14 @@
         step1PeakTime: 0,
         step1PeakLandmarks: null,
         step1DropCount: 0,
+        // İlk 3 adım topuk izi ve 10 cm üstü yüksek çekiş uyarıları
+        groundY: null,
+        ankleTrail: [], // { x, y, over, stepIdx, cm }
+        stepCount: 0,
+        inSwing: false,
+        swingPeakCm: 0,
+        swingPeakPt: null,
+        highHeelAlerts: [], // { stepIdx, x, y, cm }
         seekingToPeak: false,
         prevReplayTime: 0,
         shotPerfMs: null, trackedHandIdx: null, trackedHandName: null,
@@ -571,14 +583,12 @@
         return Math.round((Math.acos(Math.max(-1, Math.min(1, (abx * cbx + aby * cby) / mag))) * 180) / Math.PI);
       }
 
-      // Gövdenin yatay zemine (yere) göre açısı (0° yatay, 90° dikey; hedef ~45°)
       function computeGroundAngleDeg(shoulder, hip) {
         const dx = Math.max(0.0001, Math.abs(shoulder.x - hip.x));
         const dy = Math.max(0.0001, Math.abs(hip.y - shoulder.y));
         return Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
       }
 
-      // ±10° Yeşil, ±10..20° Sarı, >20° Kırmızı
       function rateAngleByTarget(value, ideal) {
         const diff = Math.abs(value - ideal);
         if (diff <= TOL_GREEN) return COLORS.green;
@@ -645,7 +655,6 @@
           drawNow();
         }
 
-        // 2 saniye sonra çizgileri temizle ve videoyu oynatmaya devam et
         freezeTimer = setTimeout(() => {
           clearFreeze();
           const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
@@ -663,12 +672,21 @@
         state.step1PeakTime = 0;
         state.step1PeakLandmarks = null;
         state.step1DropCount = 0;
+        state.groundY = null;
+        state.ankleTrail = [];
+        state.stepCount = 0;
+        state.inSwing = false;
+        state.swingPeakCm = 0;
+        state.swingPeakPt = null;
+        state.highHeelAlerts = [];
         updatePhaseUI();
       }
 
       function updatePhaseUI() {
         if (byId('phaseNotePill')) {
-          byId('phaseNotePill').textContent = state.step1Captured ? '1. Adım Analiz Edildi' : '180° Ext · 45° Gövde';
+          byId('phaseNotePill').textContent = state.highHeelAlerts.length
+            ? 'Yüksek Topuk: ' + state.highHeelAlerts.map((a) => 'A' + a.stepIdx + ' +' + a.cm + 'cm').join(', ')
+            : '180° Ext · 45° Gövde · 10cm Topuk';
         }
         document.querySelectorAll('.phase-opt').forEach((b) => {
           const active = b.dataset.phase === state.phaseMode;
@@ -724,10 +742,65 @@
         }
       }
 
-      // Sadece 1. Adım: Takozdan çıkış sonrası ilk Triple Extension tepe anı
+      // İlk 3 adımda topuk/ayak bileği izi ve 10 cm sınırını geçen çekişleri kaydet
+      function trackFirstThreeStepsHeel(lm) {
+        if (!lm || lm.length < 29 || state.stepCount >= 3) return;
+        const lAn = lm[27], rAn = lm[28];
+        if (!lAn || !rAn) return;
+
+        const maxAnY = Math.max(lAn.y, rAn.y);
+        if (state.groundY === null) state.groundY = maxAnY;
+        else state.groundY = Math.max(state.groundY * 0.85 + maxAnY * 0.15, maxAnY);
+
+        // Salınımda öne gelen ayağı (daha düşük y'ye sahip ayak bileği) takip et
+        const swingAn = lAn.y < rAn.y ? lAn : rAn;
+        const liftNorm = Math.max(0, state.groundY - swingAn.y);
+        const estCm = Math.round((liftNorm / HEEL_LIMIT_NORM) * HEEL_LIMIT_CM);
+        const overLimit = liftNorm > HEEL_LIMIT_NORM;
+
+        if (!state.inSwing && overLimit) {
+          state.inSwing = true;
+          state.stepCount = Math.min(3, state.stepCount + 1);
+          state.swingPeakCm = estCm;
+          state.swingPeakPt = { x: swingAn.x, y: swingAn.y };
+        } else if (state.inSwing) {
+          if (estCm > state.swingPeakCm) {
+            state.swingPeakCm = estCm;
+            state.swingPeakPt = { x: swingAn.x, y: swingAn.y };
+          }
+          if (liftNorm < HEEL_LIMIT_NORM * 0.45) {
+            if (state.swingPeakCm > HEEL_LIMIT_CM && state.swingPeakPt) {
+              state.highHeelAlerts.push({
+                stepIdx: state.stepCount,
+                x: state.swingPeakPt.x,
+                y: state.swingPeakPt.y,
+                cm: state.swingPeakCm
+              });
+              updatePhaseUI();
+            }
+            state.inSwing = false;
+            state.swingPeakCm = 0;
+            state.swingPeakPt = null;
+          }
+        }
+
+        state.ankleTrail.push({
+          x: swingAn.x,
+          y: swingAn.y,
+          over: overLimit,
+          stepIdx: state.stepCount || 1,
+          cm: estCm
+        });
+        if (state.ankleTrail.length > 90) state.ankleTrail.shift();
+      }
+
       function detectStep1TripleExtension(lm, videoTime) {
-        if (!state.poseOverlayEnabled || state.step1Captured || state.seekingToPeak || !lm || lm.length < 29) return;
+        if (!state.poseOverlayEnabled || state.seekingToPeak || !lm || lm.length < 29) return;
         if (videoTime < 0.15) return;
+
+        trackFirstThreeStepsHeel(lm);
+
+        if (state.step1Captured || state.phaseMode !== 'auto') return;
 
         const trailingLeft = lm[27].x <= lm[28].x;
         const sh = trailingLeft ? lm[11] : lm[12];
@@ -736,8 +809,8 @@
         const an = trailingLeft ? lm[27] : lm[28];
         if (!sh || !hp || !kn || !an) return;
 
-        const tripleExtDeg = computeAngleDeg(sh, hp, kn); // Sırt - Kalça - Diz (hedef 180°)
-        const kneeExtDeg = computeAngleDeg(hp, kn, an);   // Kalça - Diz - Ayak bileği
+        const tripleExtDeg = computeAngleDeg(sh, hp, kn);
+        const kneeExtDeg = computeAngleDeg(hp, kn, an);
         const score = tripleExtDeg * 0.7 + kneeExtDeg * 0.3;
 
         if (tripleExtDeg >= 145) {
@@ -759,6 +832,27 @@
         }
       }
 
+      function drawHeelTrailOnly(canvas, video) {
+        if (!canvas || !video || !state.ankleTrail.length) return;
+        syncCanvasToVideo(canvas, video);
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const r = getVideoRenderRect(canvas, video);
+        const px = (p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h });
+
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 3;
+        for (let i = 1; i < state.ankleTrail.length; i++) {
+          const a = px(state.ankleTrail[i - 1]), b = px(state.ankleTrail[i]);
+          ctx.strokeStyle = state.ankleTrail[i].over ? COLORS.red : 'rgba(148, 163, 184, 0.55)';
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+        state.highHeelAlerts.forEach((al) => {
+          const p = px(al);
+          drawJointDot(ctx, p.x, p.y, COLORS.red, 6);
+          drawAngleTag(ctx, canvas, p.x, p.y, 'A' + al.stepIdx + ' +' + al.cm + 'cm', COLORS.red);
+        });
+      }
+
       function drawStep1Overlay(canvas, video, lm) {
         if (!canvas || !video || !lm || lm.length < 29) return;
         syncCanvasToVideo(canvas, video);
@@ -766,6 +860,18 @@
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         const r = getVideoRenderRect(canvas, video);
         const px = (p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h });
+
+        // İnce topuk izi (görüntü kirliliği yapmadan)
+        if (state.ankleTrail.length > 1) {
+          ctx.save();
+          ctx.lineWidth = 2.5;
+          for (let i = 1; i < state.ankleTrail.length; i++) {
+            const ta = px(state.ankleTrail[i - 1]), tb = px(state.ankleTrail[i]);
+            ctx.strokeStyle = state.ankleTrail[i].over ? COLORS.red : 'rgba(148, 163, 184, 0.45)';
+            ctx.beginPath(); ctx.moveTo(ta.x, ta.y); ctx.lineTo(tb.x, tb.y); ctx.stroke();
+          }
+          ctx.restore();
+        }
 
         const trailingLeft = lm[27].x <= lm[28].x;
         const shLm = trailingLeft ? lm[11] : lm[12];
@@ -775,11 +881,9 @@
 
         const s = px(shLm), h = px(hpLm), k = px(knLm), a = px(anLm);
 
-        // Triple extension doğrusu (Sırt - Kalça - Diz -> hedef 180°)
         const tripleExtDeg = computeAngleDeg(shLm, hpLm, knLm);
         const extColor = rateAngleByTarget(tripleExtDeg, TARGET_EXT_DEG);
 
-        // Gövdenin yere göre açısı (hedef 45°)
         const groundDeg = computeGroundAngleDeg(shLm, hpLm);
         const groundColor = rateAngleByTarget(groundDeg, TARGET_GROUND_DEG);
 
@@ -787,7 +891,6 @@
         const dr = Math.max(6, Math.round(lw * 1.2));
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
 
-        // Yer referans çizgisi (kesikli)
         ctx.save();
         ctx.setLineDash([8, 6]);
         ctx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
@@ -798,12 +901,10 @@
         ctx.stroke();
         ctx.restore();
 
-        // Triple extension hattı (Sırt -> Kalça -> Diz -> Ayak bileği)
         ctx.lineWidth = lw;
         ctx.strokeStyle = extColor;
         ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(h.x, h.y); ctx.lineTo(k.x, k.y); ctx.lineTo(a.x, a.y); ctx.stroke();
 
-        // Gövde yere açı çizgisi
         ctx.strokeStyle = groundColor;
         ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(h.x, h.y); ctx.stroke();
 
@@ -814,6 +915,13 @@
 
         drawAngleTag(ctx, canvas, h.x, h.y, 'EXT ' + tripleExtDeg + '°', extColor);
         drawAngleTag(ctx, canvas, s.x, s.y, 'YER ' + groundDeg + '°', groundColor);
+
+        // Sadece 10 cm sınırını geçen adımlarda topuk uyarısı
+        state.highHeelAlerts.forEach((al) => {
+          const p = px(al);
+          drawJointDot(ctx, p.x, p.y, COLORS.red, 6);
+          drawAngleTag(ctx, canvas, p.x, p.y, 'A' + al.stepIdx + ' +' + al.cm + 'cm', COLORS.red);
+        });
       }
 
       function drawManualPoints(canvas, video) {
@@ -852,7 +960,7 @@
             measureReactionFromLandmarks(lastLandmarks);
             const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
             const vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
-            if (modalOpen && vid && state.poseOverlayEnabled && state.phaseMode === 'auto' && !state.freezeActive && !state.seekingToPeak) {
+            if (modalOpen && vid && state.poseOverlayEnabled && !state.freezeActive && !state.seekingToPeak) {
               detectStep1TripleExtension(lastLandmarks, vid.currentTime || 0);
             }
           });
@@ -901,7 +1009,8 @@
           if (canvas && !modalOpen) {
             canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
           } else if (modalOpen && canvas && !state.manualMode) {
-            canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+            if (state.poseOverlayEnabled && state.ankleTrail.length > 1) drawHeelTrailOnly(canvas, vid);
+            else canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
           }
           rafId = requestAnimationFrame(tick);
         };
