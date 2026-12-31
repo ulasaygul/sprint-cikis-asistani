@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.35 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.36 • 31.12</p>
         </div>
       </div>
 
@@ -192,6 +192,19 @@
       <button id="uploadGalleryToolbarBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#151c28] border border-cyan-500/40 text-cyan-200 font-bold text-xs tracking-wide active:scale-[0.99] transition">
         Galeriden Video Yükle (Analiz Et)
       </button>
+
+      <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-200">Kamera / Sahne Yönü (Jiroskop)</span>
+          <span id="gyroReadout" class="text-[11px] font-extrabold text-cyan-300 tabular-nums">Oto (0°)</span>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5">
+          <button type="button" data-roll="auto" class="roll-opt py-2 rounded-xl text-[11px] font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-200">Oto</button>
+          <button type="button" data-roll="0" class="roll-opt py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Dik 0°</button>
+          <button type="button" data-roll="90" class="roll-opt py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Yan +90°</button>
+          <button type="button" data-roll="-90" class="roll-opt py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Yan -90°</button>
+        </div>
+      </div>
 
       <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 grid grid-cols-2 gap-3">
         <div>
@@ -307,7 +320,7 @@
       <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/80 border border-white/15 rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-center gap-1.5">
         <button type="button" data-phase="auto" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200">Oto (1. Adım + Diz-Bilek)</button>
         <button type="button" data-phase="1" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 1 (2sn)</button>
-        <span id="phaseNotePill" class="text-[10px] font-bold text-slate-300 px-1.5">180° Ext · 45° Gövde · Diz-Bilek Paralel</span>
+        <span id="phaseNotePill" class="text-[10px] font-bold text-slate-300 px-1.5">180° Ext · 45° Gövde · Yön Oto</span>
       </div>
 
       <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/80 border border-white/15 rounded-2xl px-3 py-2 flex items-center gap-2">
@@ -339,8 +352,6 @@
       const TARGET_GROUND_DEG = 45;
       const FREEZE_DURATION_SEC = 2.0;
 
-      // Diz-bilek yatay paralellik eşiği:
-      // Bilek dizin altına yeterince inmiyorsa (dy / seg < 0.28 veya yatay hat açısı <= 16°) aşırı kaldırma
       const KNEE_ANKLE_PARALLEL_DEG = 16;
       const KNEE_ANKLE_MIN_DROP_RATIO = 0.28;
 
@@ -349,6 +360,9 @@
         soundType: 'gunshot', setCommandMode: 'hazir',
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
+        rollMode: 'auto', // 'auto' | 0 | 90 | -90
+        gyroRollDeg: 0,
+        lockedRollDeg: null,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
         phaseMode: 'auto',
         step1Captured: false,
@@ -356,7 +370,7 @@
         step1PeakTime: 0,
         step1PeakLandmarks: null,
         step1DropCount: 0,
-        focusFoot: null, // 'left' | 'right' | null
+        focusFoot: null,
         feet: {
           left:  { locked: false, active: false, overStreak: 0, peakDeg: 180, peakPt: null, peakKneePt: null, peakTime: 0 },
           right: { locked: false, active: false, overStreak: 0, peakDeg: 180, peakPt: null, peakKneePt: null, peakTime: 0 }
@@ -380,6 +394,78 @@
       let preRollTimer = null, prepTimer = null, holdTimer = null, recTimer = null, recStopTimer = null, freezeTimer = null;
       let poseInstance = null, poseLoading = false, poseBusy = false, rafId = null;
       let lastLandmarks = null, lastSentTime = -1, lastSendMs = 0;
+
+      function readScreenRollDeg() {
+        try {
+          const angle = (screen.orientation && typeof screen.orientation.angle === 'number')
+            ? screen.orientation.angle
+            : (typeof window.orientation === 'number' ? window.orientation : 0);
+          if (angle === 90) return 90;
+          if (angle === 270 || angle === -90) return -90;
+          return 0;
+        } catch (_) { return 0; }
+      }
+
+      function getActiveRollDeg() {
+        if (state.rollMode !== 'auto') return Number(state.rollMode) || 0;
+        if (state.lockedRollDeg !== null) return state.lockedRollDeg;
+        const scr = readScreenRollDeg();
+        return scr !== 0 ? scr : state.gyroRollDeg;
+      }
+
+      function updateGyroReadout() {
+        const el = byId('gyroReadout');
+        if (!el) return;
+        const deg = getActiveRollDeg();
+        const modeTxt = state.rollMode === 'auto' ? (state.lockedRollDeg !== null ? 'Kilit' : 'Oto') : 'Manuel';
+        const kindTxt = Math.abs(deg) === 90 ? 'Yan' : 'Dik';
+        el.textContent = modeTxt + ' · ' + kindTxt + ' (' + deg + '°)';
+      }
+
+      function bindGyroListeners() {
+        const onOrient = () => {
+          if (state.rollMode === 'auto' && state.lockedRollDeg === null) {
+            state.gyroRollDeg = readScreenRollDeg();
+            updateGyroReadout();
+          }
+        };
+        window.addEventListener('orientationchange', onOrient);
+        if (screen.orientation && screen.orientation.addEventListener) {
+          screen.orientation.addEventListener('change', onOrient);
+        }
+        window.addEventListener('deviceorientation', (e) => {
+          if (state.rollMode !== 'auto' || state.lockedRollDeg !== null) return;
+          const beta = typeof e.beta === 'number' ? e.beta : 0;
+          const gamma = typeof e.gamma === 'number' ? e.gamma : 0;
+          // Telefon yan yatırıldığında gamma ~ ±65-90° aralığına kayar
+          if (Math.abs(gamma) > 55 && Math.abs(beta) < 55) {
+            state.gyroRollDeg = gamma > 0 ? 90 : -90;
+          } else {
+            state.gyroRollDeg = 0;
+          }
+          updateGyroReadout();
+        });
+      }
+
+      // (x, y) noktalarını sahne yönüne göre gerçek dünya (dik/yer) uzayına çevir
+      function rotatePtToScene(pt, rollDeg) {
+        if (!pt || !rollDeg) return pt;
+        const x = pt.x - 0.5;
+        const y = pt.y - 0.5;
+        if (rollDeg === 90) {
+          return { x: y + 0.5, y: -x + 0.5, z: pt.z, visibility: pt.visibility };
+        }
+        if (rollDeg === -90) {
+          return { x: -y + 0.5, y: x + 0.5, z: pt.z, visibility: pt.visibility };
+        }
+        return pt;
+      }
+
+      function toSceneLandmarks(lm) {
+        const roll = getActiveRollDeg();
+        if (!lm || !roll) return lm;
+        return lm.map((p) => rotatePtToScene(p, roll));
+      }
 
       function showToast(msg, variant = 'info') {
         const box = byId('toastBox'), txt = byId('toastText');
@@ -694,11 +780,12 @@
       }
 
       function updatePhaseUI() {
+        const deg = getActiveRollDeg();
         if (byId('phaseNotePill')) {
           const focusTxt = state.focusFoot ? (state.focusFoot === 'left' ? 'Odak: Sol' : 'Odak: Sağ') : 'Odak: İki Ayak';
           byId('phaseNotePill').textContent = state.highLiftAlerts.length
             ? focusTxt + ' · ' + state.highLiftAlerts.slice(-2).map((a) => a.footLabel + ' ' + a.deg + '°').join(', ')
-            : '180° Ext · 45° Gövde · ' + focusTxt;
+            : '180° Ext · Yön ' + deg + '° · ' + focusTxt;
         }
         document.querySelectorAll('.phase-opt').forEach((b) => {
           const active = b.dataset.phase === state.phaseMode;
@@ -754,13 +841,13 @@
         }
       }
 
-      // Diz-bilek yatay paralellik analizi (zeminden bağımsız, dönüşümlü ayak kilidi ile)
-      function trackAlternatingKneeAnkleLevel(lm, videoTime) {
+      function trackAlternatingKneeAnkleLevel(rawLm, videoTime) {
+        const lm = toSceneLandmarks(rawLm);
         if (!lm || lm.length < 29 || state.freezeActive) return;
 
         const entries = [
-          { key: 'left',  label: 'SOL', knee: lm[25], ankle: lm[27] },
-          { key: 'right', label: 'SAĞ', knee: lm[26], ankle: lm[28] }
+          { key: 'left',  label: 'SOL', knee: lm[25], ankle: lm[27], rawKnee: rawLm[25], rawAnkle: rawLm[27] },
+          { key: 'right', label: 'SAĞ', knee: lm[26], ankle: lm[28], rawKnee: rawLm[26], rawAnkle: rawLm[28] }
         ];
 
         for (const e of entries) {
@@ -780,12 +867,9 @@
           const dy = Math.abs(e.ankle.y - e.knee.y);
           const segLen = Math.max(0.0001, Math.hypot(dx, dy));
 
-          // Yatay düzleme paralellik açısı (0° = tam yatay, 90° = dikey)
           const levelDeg = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
-          // Bilek dizin ne kadar altında (dikey normalleştirilmiş oran)
           const dropRatio = (e.ankle.y - e.knee.y) / segLen;
 
-          // Ayak tekrar belirgin şekilde diz altına indiğinde (güvenli bölge) kilidi aç
           if (dropRatio >= 0.62 && levelDeg >= 38) {
             f.locked = false;
             f.active = false;
@@ -798,7 +882,6 @@
 
           if (state.focusFoot && state.focusFoot !== e.key && f.locked) continue;
 
-          // Diz ve bilek yatay paralelliğe yaklaştıysa (aşırı yüksek topuk / kaldırma)
           const overLevel = (levelDeg <= KNEE_ANKLE_PARALLEL_DEG) || (dropRatio < KNEE_ANKLE_MIN_DROP_RATIO);
 
           if (overLevel && !f.locked) {
@@ -806,8 +889,8 @@
             if (!f.active || levelDeg < f.peakDeg) {
               f.active = true;
               f.peakDeg = levelDeg;
-              f.peakPt = { x: e.ankle.x, y: e.ankle.y };
-              f.peakKneePt = { x: e.knee.x, y: e.knee.y };
+              f.peakPt = { x: e.rawAnkle.x, y: e.rawAnkle.y };
+              f.peakKneePt = { x: e.rawKnee.x, y: e.rawKnee.y };
               f.peakTime = videoTime;
             }
 
@@ -839,7 +922,8 @@
         }
       }
 
-      function detectStep1TripleExtension(lm, videoTime) {
+      function detectStep1TripleExtension(rawLm, videoTime) {
+        const lm = toSceneLandmarks(rawLm);
         if (!state.poseOverlayEnabled || state.seekingToPeak || !lm || lm.length < 29) return;
         if (videoTime < 0.15) return;
 
@@ -859,7 +943,7 @@
                 if (score > state.step1PeakScore) {
                   state.step1PeakScore = score;
                   state.step1PeakTime = videoTime;
-                  state.step1PeakLandmarks = lm.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility }));
+                  state.step1PeakLandmarks = rawLm.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility }));
                 }
                 state.step1DropCount = 0;
               } else if ((state.step1PeakScore - score) >= 3.0) {
@@ -876,7 +960,7 @@
         }
 
         if (state.step1Captured) {
-          trackAlternatingKneeAnkleLevel(lm, videoTime);
+          trackAlternatingKneeAnkleLevel(rawLm, videoTime);
         }
       }
 
@@ -889,7 +973,6 @@
         const k = { x: r.x + alertObj.knee.x * r.w, y: r.y + alertObj.knee.y * r.h };
         const a = { x: r.x + alertObj.ankle.x * r.w, y: r.y + alertObj.ankle.y * r.h };
 
-        // Diz-bilek yatay paralellik çizgisi
         ctx.save();
         ctx.setLineDash([7, 5]);
         ctx.strokeStyle = COLORS.red;
@@ -902,8 +985,9 @@
         drawAngleTag(ctx, canvas, a.x, a.y, alertObj.footLabel + ' ' + alertObj.deg + '°', COLORS.red);
       }
 
-      function drawStep1Overlay(canvas, video, lm) {
-        if (!canvas || !video || !lm || lm.length < 29) return;
+      function drawStep1Overlay(canvas, video, rawLm) {
+        const lm = toSceneLandmarks(rawLm);
+        if (!canvas || !video || !rawLm || !lm || lm.length < 29) return;
         syncCanvasToVideo(canvas, video);
         const ctx = canvas.getContext('2d');
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -911,12 +995,16 @@
         const px = (p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h });
 
         const trailingLeft = lm[27].x <= lm[28].x;
+        const shRaw = trailingLeft ? rawLm[11] : rawLm[12];
+        const hpRaw = trailingLeft ? rawLm[23] : rawLm[24];
+        const knRaw = trailingLeft ? rawLm[25] : rawLm[26];
+        const anRaw = trailingLeft ? rawLm[27] : rawLm[28];
+
         const shLm = trailingLeft ? lm[11] : lm[12];
         const hpLm = trailingLeft ? lm[23] : lm[24];
         const knLm = trailingLeft ? lm[25] : lm[26];
-        const anLm = trailingLeft ? lm[27] : lm[28];
 
-        const s = px(shLm), h = px(hpLm), k = px(knLm), a = px(anLm);
+        const s = px(shRaw), h = px(hpRaw), k = px(knRaw), a = px(anRaw);
 
         const tripleExtDeg = computeAngleDeg(shLm, hpLm, knLm);
         const extColor = rateAngleByTarget(tripleExtDeg, TARGET_EXT_DEG);
@@ -927,16 +1015,6 @@
         const lw = Math.max(4, Math.round(Math.min(r.w, r.h) * 0.008));
         const dr = Math.max(6, Math.round(lw * 1.2));
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-
-        ctx.save();
-        ctx.setLineDash([8, 6]);
-        ctx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(Math.max(r.x, h.x - r.w * 0.25), h.y);
-        ctx.lineTo(Math.min(r.x + r.w, h.x + r.w * 0.25), h.y);
-        ctx.stroke();
-        ctx.restore();
 
         ctx.lineWidth = lw;
         ctx.strokeStyle = extColor;
@@ -1095,6 +1173,7 @@
 
         if (fileName) byId('replayReactionPill').classList.add('hidden'); else updateReactionPill();
         if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x';
+        updateGyroReadout();
         syncAnalyzeUI();
         modal.classList.add('is-open');
         vid.play().catch(() => {});
@@ -1110,6 +1189,8 @@
       function beginRecordingSession(badgeLabel) {
         if (mediaRecorder && mediaRecorder.state === 'recording') return false;
         if (!mediaStream || !window.MediaRecorder) return false;
+        if (state.rollMode === 'auto') state.lockedRollDeg = readScreenRollDeg() || state.gyroRollDeg;
+        updateGyroReadout();
         recordedChunks = [];
         const mime = getRecorderMime();
         currentClipMime = mime || 'video/webm';
@@ -1170,6 +1251,8 @@
 
       function startSeq() {
         ensureAudio(); closeModal(); stopSeq();
+        state.lockedRollDeg = state.rollMode === 'auto' ? (readScreenRollDeg() || state.gyroRollDeg) : null;
+        updateGyroReadout();
         state.lastHoldDurationSec = null; state.shotPerfMs = null; state.trackedHandIdx = null;
         state.trackedHandName = null; state.baselineHand = null; state.reactionMs = null; state.reactionPart = null;
         if (mediaStream) ensurePose().then(() => startPoseLoop());
@@ -1236,6 +1319,9 @@
 
       async function startCamera() {
         ensureAudio();
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+        }
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showToast('Kamera API kapalı. Sadece Ses Modu aktif.', 'warning'); return; }
         try {
           if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
@@ -1245,6 +1331,7 @@
           byId('cameraDot').className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
           const fpsLabel = state.actualFps ? ' · ' + state.actualFps + ' FPS' : '';
           byId('cameraStateText').textContent = 'Kamera: ' + (state.facingMode === 'environment' ? 'Arka' : 'Ön') + fpsLabel;
+          updateGyroReadout();
           syncAnalyzeUI();
           if (state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop());
         } catch (e) { showToast('Kamera açılamadı (' + (e.name || 'hata') + '). Sadece Ses Modu aktif.', 'warning'); }
@@ -1257,6 +1344,18 @@
         byId('cameraFacingLabel').textContent = state.facingMode === 'environment' ? 'Arka' : 'Ön';
         if (mediaStream) startCamera();
       };
+
+      document.querySelectorAll('.roll-opt').forEach((b) => b.onclick = () => {
+        const val = b.dataset.roll;
+        state.rollMode = val === 'auto' ? 'auto' : Number(val);
+        if (state.rollMode === 'auto') state.lockedRollDeg = null;
+        document.querySelectorAll('.roll-opt').forEach((x) => x.className = x === b
+          ? 'roll-opt py-2 rounded-xl text-[11px] font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-200'
+          : 'roll-opt py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
+        updateGyroReadout();
+        updatePhaseUI();
+        resetStep1Tracker();
+      });
 
       const pickGallery = () => { ensureAudio(); byId('galleryVideoInput').value = ''; byId('galleryVideoInput').click(); };
       byId('uploadGalleryBtn').onclick = pickGallery;
@@ -1379,6 +1478,8 @@
         byId('modalScrubber').oninput = (e) => { clearFreeze(); if (rv.duration > 0) rv.currentTime = (Number(e.target.value) / 100) * rv.duration; };
       }
 
+      bindGyroListeners();
+      updateGyroReadout();
       syncAnalyzeUI();
       updatePhaseUI();
     })();
