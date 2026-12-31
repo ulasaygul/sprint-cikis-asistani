@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.23 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.24 • 31.12</p>
         </div>
       </div>
 
@@ -333,11 +333,10 @@
     (function () {
       const COLORS = { green: '#10b981', yellow: '#f59e0b', red: '#ef4444' };
 
-      // Yalnızca Hazır (kalça kaldırma) ve Adım 1 (triple extension + kol duruşu)
       const PHASE_TARGETS = {
-        kurulum: { name: 'Kurulum', short: 'KRL', torsoMin: 18, torsoMax: 48, torsoTol: 9, extMin: 0, extIdeal: 0, checkExt: false, armMin: 120, armMax: 180, armTol: 15, freezeSec: 0 },
-        hazir:   { name: 'Hazır',   short: 'HZR', torsoMin: 20, torsoMax: 52, torsoTol: 9, extMin: 0, extIdeal: 0, checkExt: false, armMin: 125, armMax: 180, armTol: 15, freezeSec: 1.0 },
-        '1':     { name: 'Adım 1',  short: 'A1',  torsoMin: 35, torsoMax: 58, torsoTol: 9, extMin: 158, extIdeal: 170, checkExt: true, armMin: 65, armMax: 118, armTol: 12, freezeSec: 2.0 }
+        kurulum: { name: 'Kurulum', short: 'KRL', torsoMin: 18, torsoMax: 48, torsoTol: 10, extMin: 0, extIdeal: 0, checkExt: false, armMin: 120, armMax: 180, armTol: 15, freezeSec: 0 },
+        hazir:   { name: 'Hazır',   short: 'HZR', torsoMin: 20, torsoMax: 52, torsoTol: 10, extMin: 0, extIdeal: 0, checkExt: false, armMin: 125, armMax: 180, armTol: 15, freezeSec: 1.0 },
+        '1':     { name: 'Adım 1',  short: 'A1',  torsoMin: 35, torsoMax: 62, torsoTol: 10, extMin: 148, extIdeal: 166, checkExt: true, armMin: 60, armMax: 125, armTol: 15, freezeSec: 2.0 }
       };
 
       const state = {
@@ -347,8 +346,7 @@
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
         phaseMode: 'auto', phaseKey: 'kurulum',
-        baseHipY: null, baseHipX: null, prevHipX: null, prevHipTime: 0,
-        launched: false, hipLiftConfirm: 0,
+        baseHipY: null, hipLiftConfirm: 0,
         extPeakDeg: 0, extConfirmCount: 0,
         lastStepTime: 0, prevReplayTime: 0,
         shotPerfMs: null, trackedHandIdx: null, trackedHandName: null,
@@ -627,8 +625,7 @@
       function resetPhaseTracker() {
         clearFreeze();
         state.phaseKey = 'kurulum';
-        state.baseHipY = null; state.baseHipX = null; state.prevHipX = null; state.prevHipTime = 0;
-        state.launched = false; state.hipLiftConfirm = 0;
+        state.baseHipY = null; state.hipLiftConfirm = 0;
         state.extPeakDeg = 0; state.extConfirmCount = 0;
         state.lastStepTime = 0;
         state.freezeTriggered = {};
@@ -697,6 +694,7 @@
         }
       }
 
+      // Sadeleştirilmiş otomatik yakalama: (1) Hazır'da kalça kaldırma, (2) Adım 1 triple extension
       function updateAutoPhase(lm, videoTime, isReplay) {
         if (!state.poseOverlayEnabled || state.phaseMode !== 'auto' || !lm || lm.length < 29) return;
         const leftHip = lm[23], rightHip = lm[24];
@@ -706,15 +704,12 @@
 
         if (videoTime < state.lastStepTime - 0.15) { resetPhaseTracker(); return; }
 
-        const hip = { x: (leftHip.x + rightHip.x) / 2, y: (leftHip.y + rightHip.y) / 2 };
-        if (state.baseHipY === null) { state.baseHipY = hip.y; state.baseHipX = hip.x; }
-
-        let hipSpeed = 0;
-        if (state.prevHipX !== null && videoTime > state.prevHipTime) {
-          hipSpeed = Math.abs(hip.x - state.prevHipX) / Math.max(0.016, videoTime - state.prevHipTime);
+        const hipY = (leftHip.y + rightHip.y) / 2;
+        if (state.baseHipY === null) { state.baseHipY = hipY; }
+        else if (hipY > state.baseHipY && state.phaseKey === 'kurulum') {
+          // Atlet daha derin çömeldiyse referansı güncelle
+          state.baseHipY = hipY;
         }
-        state.prevHipX = hip.x;
-        state.prevHipTime = videoTime;
 
         const maybeFreeze = (key) => {
           if (!isReplay || state.freezeActive || state.freezeTriggered[key]) return;
@@ -725,12 +720,11 @@
           }
         };
 
-        // 1) Hazır pozisyonunda kalçayı kaldırma anı
+        // 1) Hazır pozisyonunda kalça kaldırma
         if (state.phaseKey === 'kurulum') {
-          const lifted = (state.baseHipY - hip.y) > 0.065 && hipSpeed < 0.25;
-          if (lifted) {
+          if ((state.baseHipY - hipY) > 0.032) {
             state.hipLiftConfirm += 1;
-            if (state.hipLiftConfirm >= 3) {
+            if (state.hipLiftConfirm >= 2) {
               state.phaseKey = 'hazir';
               state.lastStepTime = videoTime;
               updatePhaseUI();
@@ -742,29 +736,21 @@
           return;
         }
 
-        // Çıkış kapısı
-        if (!state.launched) {
-          if (Math.abs(hip.x - state.baseHipX) > 0.10 && hipSpeed > 0.24 && (videoTime - state.lastStepTime) > 0.25) {
-            state.launched = true;
-            state.lastStepTime = videoTime;
-          }
-          return;
-        }
-
-        // 2) Birinci adımda triple extension + kol duruşu kontrolü
-        if (state.phaseKey === 'hazir') {
+        // 2) Birinci adımda triple extension + kol duruşu
+        if (state.phaseKey === 'hazir' && (videoTime - state.lastStepTime) > 0.12) {
           const leftExt = computeAngleDeg(leftHip, leftKnee, leftAnkle);
           const rightExt = computeAngleDeg(rightHip, rightKnee, rightAnkle);
           const maxExt = Math.max(leftExt, rightExt);
 
-          if (maxExt >= 158) {
+          if (maxExt >= 148) {
             state.extConfirmCount += 1;
             if (maxExt > state.extPeakDeg) state.extPeakDeg = maxExt;
-          } else if (state.extPeakDeg >= 158 && maxExt < state.extPeakDeg - 7 && state.extConfirmCount >= 2 && (videoTime - state.lastStepTime) > 0.16) {
-            state.phaseKey = '1';
-            state.lastStepTime = videoTime;
-            updatePhaseUI();
-            maybeFreeze('1');
+            if (state.extConfirmCount >= 2 && (maxExt >= 164 || (state.extPeakDeg >= 152 && maxExt < state.extPeakDeg - 4))) {
+              state.phaseKey = '1';
+              state.lastStepTime = videoTime;
+              updatePhaseUI();
+              maybeFreeze('1');
+            }
           } else {
             state.extConfirmCount = 0;
           }
@@ -876,7 +862,7 @@
             });
           }
           const pose = new window.Pose({ locateFile: (f) => 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/' + f });
-          pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.45, minTrackingConfidence: 0.45 });
+          pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.35, minTrackingConfidence: 0.35 });
           pose.onResults((r) => {
             poseBusy = false;
             if (!r.poseLandmarks || r.poseLandmarks.length < 29) return;
@@ -925,7 +911,7 @@
           if (vid && vid.readyState >= 2 && poseInstance && !poseBusy) {
             const t = vid.currentTime || 0;
             const minGapMs = modalOpen ? 45 : 55;
-            if (Math.abs(t - lastSentTime) > 0.01 || (nowMs - lastSendMs) >= minGapMs) {
+            if (Math.abs(t - lastSentTime) > 0.005 || (nowMs - lastSendMs) >= minGapMs) {
               lastSentTime = t; lastSendMs = nowMs; poseBusy = true;
               poseInstance.send({ image: vid }).catch(() => { poseBusy = false; });
             }
