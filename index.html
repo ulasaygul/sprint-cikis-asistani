@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.25 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.26 • 31.12</p>
         </div>
       </div>
 
@@ -334,9 +334,9 @@
       const COLORS = { green: '#10b981', yellow: '#f59e0b', red: '#ef4444' };
 
       const PHASE_TARGETS = {
-        kurulum: { name: 'Kurulum', short: 'KRL', torsoMin: 18, torsoMax: 48, torsoTol: 10, extMin: 0, extIdeal: 0, checkExt: false, armMin: 120, armMax: 180, armTol: 15, freezeSec: 0 },
-        hazir:   { name: 'Hazır',   short: 'HZR', torsoMin: 20, torsoMax: 52, torsoTol: 10, extMin: 0, extIdeal: 0, checkExt: false, armMin: 125, armMax: 180, armTol: 15, freezeSec: 1.0 },
-        '1':     { name: 'Adım 1',  short: 'A1',  torsoMin: 35, torsoMax: 62, torsoTol: 10, extMin: 148, extIdeal: 166, checkExt: true, armMin: 60, armMax: 125, armTol: 15, freezeSec: 2.0 }
+        kurulum: { name: 'Kurulum', short: 'KRL', torsoMin: 18, torsoMax: 48, torsoTol: 10, extMin: 0, extIdeal: 0, checkExt: false, armMin: 120, armMax: 180, armTol: 15, freezeSec: 1.2 },
+        hazir:   { name: 'Hazır',   short: 'HZR', torsoMin: 20, torsoMax: 52, torsoTol: 10, extMin: 0, extIdeal: 0, checkExt: false, armMin: 125, armMax: 180, armTol: 15, freezeSec: 1.5 },
+        '1':     { name: 'Adım 1',  short: 'A1',  torsoMin: 35, torsoMax: 62, torsoTol: 10, extMin: 148, extIdeal: 166, checkExt: true, armMin: 60, armMax: 125, armTol: 15, freezeSec: 2.2 }
       };
 
       const state = {
@@ -346,8 +346,18 @@
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
         phaseMode: 'auto', phaseKey: 'kurulum',
-        baseHipY: null, hipLiftConfirm: 0,
-        extPeakDeg: 0, extConfirmCount: 0,
+        // Peak-tracking state (Hazır: en yüksek kalça; Adım 1: en yüksek triple extension)
+        baseHipY: null,
+        hipLiftStarted: false,
+        hipPeakY: 999,
+        hipPeakTime: 0,
+        hipPeakLandmarks: null,
+        hipDropCount: 0,
+        extPeakDeg: 0,
+        extPeakTime: 0,
+        extPeakLandmarks: null,
+        extDropCount: 0,
+        seekingToPeak: false,
         lastStepTime: 0, prevReplayTime: 0,
         shotPerfMs: null, trackedHandIdx: null, trackedHandName: null,
         baselineHand: null, reactionMs: null, reactionPart: null,
@@ -588,14 +598,14 @@
 
       function clearFreeze() {
         clearTimeout(freezeTimer); freezeTimer = null;
-        state.freezeActive = false; state.freezePhase = null; state.freezeUntilMs = 0;
+        state.freezeActive = false; state.freezePhase = null; state.freezeUntilMs = 0; state.seekingToPeak = false;
         const pill = byId('freezePill');
         if (pill) pill.classList.add('hidden');
         const c = byId('replayPoseCanvas');
         if (c && !state.manualMode) c.getContext('2d').clearRect(0, 0, c.width, c.height);
       }
 
-      function triggerFreezeForPhase(phaseKey, durationSec) {
+      function triggerFreezeAtPeak(phaseKey, durationSec, peakTime, peakLm) {
         const vid = byId('replayVideo');
         if (!vid || !durationSec || durationSec <= 0) return;
         clearFreeze();
@@ -604,13 +614,33 @@
         state.freezeUntilMs = performance.now() + durationSec * 1000;
         vid.pause();
 
+        const lmToDraw = peakLm || lastLandmarks;
+        if (lmToDraw) lastLandmarks = lmToDraw;
+
         const target = PHASE_TARGETS[phaseKey] || PHASE_TARGETS.kurulum;
         const pill = byId('freezePill');
         if (pill) {
-          pill.textContent = target.short + ' · ' + durationSec.toFixed(1) + 's';
+          pill.textContent = target.short + ' TEPE · ' + durationSec.toFixed(1) + 's';
           pill.classList.remove('hidden');
         }
-        if (lastLandmarks) drawReferenceStyleOverlay(byId('replayPoseCanvas'), vid, lastLandmarks);
+
+        const seekAndDraw = () => {
+          if (lmToDraw) drawReferenceStyleOverlay(byId('replayPoseCanvas'), vid, lmToDraw);
+        };
+
+        if (typeof peakTime === 'number' && !isNaN(peakTime) && Math.abs((vid.currentTime || 0) - peakTime) > 0.015) {
+          state.seekingToPeak = true;
+          const onSeeked = () => {
+            vid.removeEventListener('seeked', onSeeked);
+            state.seekingToPeak = false;
+            state.prevReplayTime = vid.currentTime;
+            seekAndDraw();
+          };
+          vid.addEventListener('seeked', onSeeked);
+          try { vid.currentTime = peakTime; } catch (_) { state.seekingToPeak = false; seekAndDraw(); }
+        } else {
+          seekAndDraw();
+        }
 
         freezeTimer = setTimeout(() => {
           clearFreeze();
@@ -625,8 +655,16 @@
       function resetPhaseTracker() {
         clearFreeze();
         state.phaseKey = 'kurulum';
-        state.baseHipY = null; state.hipLiftConfirm = 0;
-        state.extPeakDeg = 0; state.extConfirmCount = 0;
+        state.baseHipY = null;
+        state.hipLiftStarted = false;
+        state.hipPeakY = 999;
+        state.hipPeakTime = 0;
+        state.hipPeakLandmarks = null;
+        state.hipDropCount = 0;
+        state.extPeakDeg = 0;
+        state.extPeakTime = 0;
+        state.extPeakLandmarks = null;
+        state.extDropCount = 0;
         state.lastStepTime = 0;
         state.freezeTriggered = {};
         updatePhaseUI();
@@ -637,7 +675,7 @@
         const target = PHASE_TARGETS[key] || PHASE_TARGETS.kurulum;
         if (byId('phaseNotePill')) {
           byId('phaseNotePill').textContent = state.phaseMode === 'auto'
-            ? (state.phaseKey === 'kurulum' ? 'Oto · Hazır+A1' : 'Oto · ' + target.name)
+            ? (state.phaseKey === 'kurulum' ? 'Oto · Tepe HZR+A1' : 'Oto · ' + target.name)
             : target.name;
         }
         document.querySelectorAll('.phase-opt').forEach((b) => {
@@ -694,8 +732,11 @@
         }
       }
 
+      // Tepe (peak) yakalama:
+      // 1) Hazır: kalça en yukarı çıkıp (en küçük hipY) inmeye başladığında tam o tepe karede durdur.
+      // 2) Adım 1: triple extension açısı en yükseğe çıkıp düşmeye başladığında tam o tepe karede durdur.
       function updateAutoPhase(lm, videoTime, isReplay) {
-        if (!state.poseOverlayEnabled || state.phaseMode !== 'auto' || !lm || lm.length < 29) return;
+        if (!state.poseOverlayEnabled || state.phaseMode !== 'auto' || state.seekingToPeak || !lm || lm.length < 29) return;
         const leftHip = lm[23], rightHip = lm[24];
         const leftKnee = lm[25], rightKnee = lm[26];
         const leftAnkle = lm[27], rightAnkle = lm[28];
@@ -705,50 +746,72 @@
 
         const hipY = (leftHip.y + rightHip.y) / 2;
         if (state.baseHipY === null) { state.baseHipY = hipY; }
-        else if (hipY > state.baseHipY && state.phaseKey === 'kurulum') {
+        else if (hipY > state.baseHipY && state.phaseKey === 'kurulum' && !state.hipLiftStarted) {
           state.baseHipY = hipY;
         }
 
-        const maybeFreeze = (key) => {
-          if (!isReplay || state.freezeActive || state.freezeTriggered[key]) return;
-          const t = PHASE_TARGETS[key];
-          if (t && t.freezeSec > 0) {
-            state.freezeTriggered[key] = true;
-            triggerFreezeForPhase(key, t.freezeSec);
+        // 1) HAZIR TEPE KALÇA
+        if (state.phaseKey === 'kurulum' && !state.freezeTriggered.hazir) {
+          if (!state.hipLiftStarted && (state.baseHipY - hipY) > 0.032) {
+            state.hipLiftStarted = true;
+            state.hipPeakY = hipY;
+            state.hipPeakTime = videoTime;
+            state.hipPeakLandmarks = lm.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility }));
+            state.hipDropCount = 0;
+            return;
           }
-        };
 
-        if (state.phaseKey === 'kurulum') {
-          if ((state.baseHipY - hipY) > 0.032) {
-            state.hipLiftConfirm += 1;
-            if (state.hipLiftConfirm >= 2) {
-              state.phaseKey = 'hazir';
-              state.lastStepTime = videoTime;
-              updatePhaseUI();
-              maybeFreeze('hazir');
+          if (state.hipLiftStarted) {
+            // Daha yukarı çıktıysa (hipY küçüldüyse) tepeyi güncelle
+            if (hipY <= state.hipPeakY + 0.002) {
+              if (hipY < state.hipPeakY) {
+                state.hipPeakY = hipY;
+                state.hipPeakTime = videoTime;
+                state.hipPeakLandmarks = lm.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility }));
+              }
+              state.hipDropCount = 0;
+            } else if ((hipY - state.hipPeakY) > 0.008) {
+              state.hipDropCount += 1;
+              if (state.hipDropCount >= 2) {
+                state.phaseKey = 'hazir';
+                state.lastStepTime = state.hipPeakTime || videoTime;
+                state.freezeTriggered.hazir = true;
+                updatePhaseUI();
+                if (isReplay) {
+                  triggerFreezeAtPeak('hazir', PHASE_TARGETS.hazir.freezeSec, state.hipPeakTime, state.hipPeakLandmarks);
+                }
+              }
             }
-          } else {
-            state.hipLiftConfirm = 0;
           }
           return;
         }
 
-        if (state.phaseKey === 'hazir' && (videoTime - state.lastStepTime) > 0.12) {
+        // 2) ADIM 1 TEPE TRIPLE EXTENSION
+        if (state.phaseKey === 'hazir' && !state.freezeTriggered['1'] && (videoTime - state.lastStepTime) > 0.12) {
           const leftExt = computeAngleDeg(leftHip, leftKnee, leftAnkle);
           const rightExt = computeAngleDeg(rightHip, rightKnee, rightAnkle);
-          const maxExt = Math.max(leftExt, rightExt);
+          const extDeg = Math.max(leftExt, rightExt);
 
-          if (maxExt >= 148) {
-            state.extConfirmCount += 1;
-            if (maxExt > state.extPeakDeg) state.extPeakDeg = maxExt;
-            if (state.extConfirmCount >= 2 && (maxExt >= 164 || (state.extPeakDeg >= 152 && maxExt < state.extPeakDeg - 4))) {
-              state.phaseKey = '1';
-              state.lastStepTime = videoTime;
-              updatePhaseUI();
-              maybeFreeze('1');
+          if (extDeg >= 145) {
+            if (extDeg >= state.extPeakDeg - 1) {
+              if (extDeg > state.extPeakDeg) {
+                state.extPeakDeg = extDeg;
+                state.extPeakTime = videoTime;
+                state.extPeakLandmarks = lm.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility }));
+              }
+              state.extDropCount = 0;
+            } else if ((state.extPeakDeg - extDeg) >= 3) {
+              state.extDropCount += 1;
+              if (state.extDropCount >= 2 && state.extPeakDeg >= 148) {
+                state.phaseKey = '1';
+                state.lastStepTime = state.extPeakTime || videoTime;
+                state.freezeTriggered['1'] = true;
+                updatePhaseUI();
+                if (isReplay) {
+                  triggerFreezeAtPeak('1', PHASE_TARGETS['1'].freezeSec, state.extPeakTime, state.extPeakLandmarks);
+                }
+              }
             }
-          } else {
-            state.extConfirmCount = 0;
           }
         }
       }
@@ -866,7 +929,7 @@
             measureReactionFromLandmarks(lastLandmarks);
             const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
             const vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
-            if (vid && state.poseOverlayEnabled && state.phaseMode === 'auto' && !state.freezeActive) {
+            if (vid && state.poseOverlayEnabled && state.phaseMode === 'auto' && !state.freezeActive && !state.seekingToPeak) {
               updateAutoPhase(lastLandmarks, vid.currentTime || 0, modalOpen);
             }
           });
@@ -892,7 +955,7 @@
             const rem = Math.max(0, (state.freezeUntilMs - nowMs) / 1000);
             const t = PHASE_TARGETS[state.freezePhase] || PHASE_TARGETS.kurulum;
             const pill = byId('freezePill');
-            if (pill) pill.textContent = t.short + ' · ' + rem.toFixed(1) + 's';
+            if (pill) pill.textContent = t.short + ' TEPE · ' + rem.toFixed(1) + 's';
             if (lastLandmarks && canvas && vid) drawReferenceStyleOverlay(canvas, vid, lastLandmarks);
             rafId = requestAnimationFrame(tick);
             return;
@@ -904,7 +967,7 @@
             return;
           }
 
-          if (vid && vid.readyState >= 2 && poseInstance && !poseBusy) {
+          if (vid && vid.readyState >= 2 && poseInstance && !poseBusy && !state.seekingToPeak) {
             const t = vid.currentTime || 0;
             const minGapMs = modalOpen ? 45 : 55;
             if (Math.abs(t - lastSentTime) > 0.005 || (nowMs - lastSendMs) >= minGapMs) {
@@ -1191,7 +1254,7 @@
           updatePhaseUI();
           const t = PHASE_TARGETS[state.phaseMode];
           const dur = (t && t.freezeSec > 0) ? t.freezeSec : 1.5;
-          if (state.poseOverlayEnabled) triggerFreezeForPhase(state.phaseMode, dur);
+          if (state.poseOverlayEnabled) triggerFreezeAtPeak(state.phaseMode, dur, null, lastLandmarks);
         } else {
           clearFreeze();
           updatePhaseUI();
@@ -1240,11 +1303,12 @@
       const rv = byId('replayVideo');
       if (rv) {
         rv.addEventListener('seeked', () => {
+          if (state.seekingToPeak) return;
           if (rv.currentTime < state.prevReplayTime - 0.1 || rv.currentTime < 0.25) resetPhaseTracker();
           state.prevReplayTime = rv.currentTime; lastSentTime = -1;
         });
         rv.addEventListener('timeupdate', () => {
-          if (state.freezeActive) return;
+          if (state.freezeActive || state.seekingToPeak) return;
           if (rv.currentTime < state.prevReplayTime - 0.2) resetPhaseTracker();
           state.prevReplayTime = rv.currentTime;
           if (rv.duration > 0) {
