@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.21 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.22 • 31.12</p>
         </div>
       </div>
 
@@ -305,13 +305,13 @@
 
     <div class="pointer-events-none absolute bottom-0 left-0 right-0 p-3 z-10 flex flex-col gap-2">
       <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/80 border border-white/15 rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-center gap-1.5">
-        <button type="button" data-phase="auto" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200">Oto</button>
-        <button type="button" data-phase="cikis" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Takoz</button>
+        <button type="button" data-phase="auto" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200">Oto (HZR+A1)</button>
+        <button type="button" data-phase="hazir" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Hazır</button>
         <button type="button" data-phase="1" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 1</button>
         <button type="button" data-phase="2" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 2</button>
         <button type="button" data-phase="3" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 3</button>
         <button type="button" data-phase="4" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 4+</button>
-        <span id="phaseNotePill" class="text-[10px] font-bold text-slate-300 px-1.5">Oto · Kurulum</span>
+        <span id="phaseNotePill" class="text-[10px] font-bold text-slate-300 px-1.5">Oto · Hazır+A1</span>
       </div>
 
       <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/80 border border-white/15 rounded-2xl px-3 py-2 flex items-center gap-2">
@@ -336,16 +336,15 @@
     (function () {
       const COLORS = { green: '#10b981', yellow: '#f59e0b', red: '#ef4444' };
 
+      // Sadece Hazır (1.0s) ve Adım 1 triple extension + kol duruşu (2.0s) otomatik duraklar
       const PHASE_TARGETS = {
-        kurulum: { name: 'Kurulum', short: 'KRL', torsoMin: 18, torsoMax: 48, torsoTol: 9, extMin: 0, extIdeal: 0, checkExt: false, armMin: 120, armMax: 180, armTol: 15, checkHeel: false, freezeSec: 0 },
-        hazir:   { name: 'Hazır',   short: 'HZR', torsoMin: 20, torsoMax: 52, torsoTol: 9, extMin: 0, extIdeal: 0, checkExt: false, armMin: 125, armMax: 180, armTol: 15, checkHeel: false, freezeSec: 1.0 },
-        cikis:   { name: 'Takoz',   short: 'ÇKŞ', torsoMin: 30, torsoMax: 56, torsoTol: 9, extMin: 158, extIdeal: 170, checkExt: true, armMin: 65, armMax: 120, armTol: 12, checkHeel: true, freezeSec: 1.5 },
-        '1':     { name: 'Adım 1',  short: 'A1',  torsoMin: 35, torsoMax: 58, torsoTol: 9, extMin: 158, extIdeal: 170, checkExt: true, armMin: 65, armMax: 118, armTol: 12, checkHeel: true, freezeSec: 2.0 },
-        '2':     { name: 'Adım 2',  short: 'A2',  torsoMin: 42, torsoMax: 66, torsoTol: 9, extMin: 155, extIdeal: 168, checkExt: true, armMin: 65, armMax: 118, armTol: 12, checkHeel: true, freezeSec: 2.0 },
-        '3':     { name: 'Adım 3',  short: 'A3',  torsoMin: 50, torsoMax: 74, torsoTol: 10, extMin: 152, extIdeal: 165, checkExt: true, armMin: 65, armMax: 120, armTol: 12, checkHeel: true, freezeSec: 2.0 },
-        '4':     { name: 'Adım 4+', short: 'A4+', torsoMin: 58, torsoMax: 84, torsoTol: 10, extMin: 150, extIdeal: 165, checkExt: false, armMin: 65, armMax: 122, armTol: 14, checkHeel: true, freezeSec: 2.0 }
+        kurulum: { name: 'Kurulum', short: 'KRL', torsoMin: 18, torsoMax: 48, torsoTol: 9, extMin: 0, extIdeal: 0, checkExt: false, armMin: 120, armMax: 180, armTol: 15, freezeSec: 0 },
+        hazir:   { name: 'Hazır',   short: 'HZR', torsoMin: 20, torsoMax: 52, torsoTol: 9, extMin: 0, extIdeal: 0, checkExt: false, armMin: 125, armMax: 180, armTol: 15, freezeSec: 1.0 },
+        '1':     { name: 'Adım 1',  short: 'A1',  torsoMin: 35, torsoMax: 58, torsoTol: 9, extMin: 158, extIdeal: 170, checkExt: true, armMin: 65, armMax: 118, armTol: 12, freezeSec: 2.0 },
+        '2':     { name: 'Adım 2',  short: 'A2',  torsoMin: 42, torsoMax: 66, torsoTol: 9, extMin: 155, extIdeal: 168, checkExt: true, armMin: 65, armMax: 118, armTol: 12, freezeSec: 0 },
+        '3':     { name: 'Adım 3',  short: 'A3',  torsoMin: 50, torsoMax: 74, torsoTol: 10, extMin: 152, extIdeal: 165, checkExt: true, armMin: 65, armMax: 120, armTol: 12, freezeSec: 0 },
+        '4':     { name: 'Adım 4+', short: 'A4+', torsoMin: 58, torsoMax: 84, torsoTol: 10, extMin: 150, extIdeal: 165, checkExt: false, armMin: 65, armMax: 122, armTol: 14, freezeSec: 0 }
       };
-      const PHASE_ORDER = ['kurulum', 'hazir', 'cikis', '1', '2', '3', '4'];
 
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
@@ -354,11 +353,9 @@
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
         phaseMode: 'auto', phaseKey: 'kurulum',
-        baseHipY: null, baseHipX: null, prevShoulderX: null,
-        prevHipX: null, prevHipTime: 0, runDir: 0, launched: false,
-        frontFoot: null, activeDriveFoot: null,
-        flightStarted: false, flightPeakY: 1, flightStartTime: 0,
-        extPeakDeg: 0, stepConfirmCount: 0,
+        baseHipY: null, baseHipX: null, prevHipX: null, prevHipTime: 0,
+        launched: false, hipLiftConfirm: 0,
+        extPeakDeg: 0, extConfirmCount: 0,
         lastStepTime: 0, prevReplayTime: 0,
         shotPerfMs: null, trackedHandIdx: null, trackedHandName: null,
         baselineHand: null, reactionMs: null, reactionPart: null,
@@ -636,11 +633,9 @@
       function resetPhaseTracker() {
         clearFreeze();
         state.phaseKey = 'kurulum';
-        state.baseHipY = null; state.baseHipX = null; state.prevShoulderX = null;
-        state.prevHipX = null; state.prevHipTime = 0; state.runDir = 0; state.launched = false;
-        state.frontFoot = null; state.activeDriveFoot = null;
-        state.flightStarted = false; state.flightPeakY = 1; state.flightStartTime = 0;
-        state.extPeakDeg = 0; state.stepConfirmCount = 0;
+        state.baseHipY = null; state.baseHipX = null; state.prevHipX = null; state.prevHipTime = 0;
+        state.launched = false; state.hipLiftConfirm = 0;
+        state.extPeakDeg = 0; state.extConfirmCount = 0;
         state.lastStepTime = 0;
         state.freezeTriggered = {};
         updatePhaseUI();
@@ -649,7 +644,11 @@
       function updatePhaseUI() {
         const key = state.phaseMode === 'auto' ? state.phaseKey : state.phaseMode;
         const target = PHASE_TARGETS[key] || PHASE_TARGETS.kurulum;
-        if (byId('phaseNotePill')) byId('phaseNotePill').textContent = (state.phaseMode === 'auto' ? 'Oto · ' : '') + target.name;
+        if (byId('phaseNotePill')) {
+          byId('phaseNotePill').textContent = state.phaseMode === 'auto'
+            ? (state.phaseKey === 'kurulum' ? 'Oto · Hazır+A1' : 'Oto · ' + target.name)
+            : target.name;
+        }
         document.querySelectorAll('.phase-opt').forEach((b) => {
           const active = b.dataset.phase === state.phaseMode;
           b.className = active
@@ -704,31 +703,18 @@
         }
       }
 
+      // Sadece 2 kritik an: (1) Hazır'da kalça kaldırma, (2) Adım 1 triple extension
       function updateAutoPhase(lm, videoTime, isReplay) {
         if (!state.poseOverlayEnabled || state.phaseMode !== 'auto' || !lm || lm.length < 29) return;
-        const leftAnkle = lm[27], rightAnkle = lm[28];
-        const leftKnee = lm[25], rightKnee = lm[26];
         const leftHip = lm[23], rightHip = lm[24];
-        const leftSh = lm[11], rightSh = lm[12];
-        if (!leftAnkle || !rightAnkle || !leftHip || !rightHip) return;
+        const leftKnee = lm[25], rightKnee = lm[26];
+        const leftAnkle = lm[27], rightAnkle = lm[28];
+        if (!leftHip || !rightHip || !leftKnee || !rightKnee || !leftAnkle || !rightAnkle) return;
 
         if (videoTime < state.lastStepTime - 0.15) { resetPhaseTracker(); return; }
 
         const hip = { x: (leftHip.x + rightHip.x) / 2, y: (leftHip.y + rightHip.y) / 2 };
-        const shoulder = (leftSh && rightSh)
-          ? { x: (leftSh.x + rightSh.x) / 2, y: (leftSh.y + rightSh.y) / 2 }
-          : (leftSh || rightSh);
-
         if (state.baseHipY === null) { state.baseHipY = hip.y; state.baseHipX = hip.x; }
-
-        let dir = state.runDir || 0;
-        if (shoulder && state.prevShoulderX !== null) {
-          const sdx = shoulder.x - state.prevShoulderX;
-          if (Math.abs(sdx) > 0.012) dir = sdx > 0 ? 1 : -1;
-        }
-        if (shoulder) state.prevShoulderX = shoulder.x;
-        if (!dir && shoulder) dir = shoulder.x >= hip.x ? 1 : -1;
-        state.runDir = dir;
 
         let hipSpeed = 0;
         if (state.prevHipX !== null && videoTime > state.prevHipTime) {
@@ -746,85 +732,48 @@
           }
         };
 
-        if (state.phaseKey === 'kurulum' && (state.baseHipY - hip.y) > 0.06 && hipSpeed < 0.25) {
-          state.phaseKey = 'hazir';
-          state.lastStepTime = videoTime;
-          updatePhaseUI();
-          maybeFreeze('hazir');
-          return;
-        }
-
-        if (!state.launched) {
-          const movedFromBlock = Math.abs(hip.x - state.baseHipX) > 0.09 && hipSpeed > 0.22;
-          if (movedFromBlock && (videoTime - state.lastStepTime) > 0.25) {
-            state.launched = true;
-            const leftAhead = dir === 1 ? leftAnkle.x > rightAnkle.x : leftAnkle.x < rightAnkle.x;
-            state.frontFoot = leftAhead ? 'left' : 'right';
-            state.activeDriveFoot = leftAhead ? 'right' : 'left';
-            state.phaseKey = 'cikis';
-            state.lastStepTime = videoTime;
-            updatePhaseUI();
-            maybeFreeze('cikis');
-          }
-          return;
-        }
-
-        const driveHip = state.activeDriveFoot === 'left' ? leftHip : rightHip;
-        const driveKnee = state.activeDriveFoot === 'left' ? leftKnee : rightKnee;
-        const driveAnkle = state.activeDriveFoot === 'left' ? leftAnkle : rightAnkle;
-        const stanceAnkle = state.activeDriveFoot === 'left' ? rightAnkle : leftAnkle;
-        const driveExtDeg = computeAngleDeg(driveHip, driveKnee, driveAnkle);
-
-        if (state.phaseKey === 'cikis') {
-          if (driveExtDeg >= 158) {
-            state.stepConfirmCount += 1;
-            if (driveExtDeg > state.extPeakDeg) state.extPeakDeg = driveExtDeg;
-          } else if (state.extPeakDeg >= 158 && driveExtDeg < state.extPeakDeg - 8 && state.stepConfirmCount >= 2) {
-            state.phaseKey = '1';
-            state.lastStepTime = videoTime;
-            state.stepConfirmCount = 0;
-            state.flightStarted = false;
-            state.flightPeakY = 1;
-            state.activeDriveFoot = state.activeDriveFoot === 'left' ? 'right' : 'left';
-            updatePhaseUI();
-            maybeFreeze('1');
-            return;
-          } else {
-            state.stepConfirmCount = 0;
-          }
-        }
-
-        const swingKnee = state.activeDriveFoot === 'left' ? leftKnee : rightKnee;
-        const swingAnkle = state.activeDriveFoot === 'left' ? leftAnkle : rightAnkle;
-        const kneeForward = dir === 1 ? swingKnee.x > hip.x + 0.02 : swingKnee.x < hip.x - 0.02;
-        const ankleLifted = (stanceAnkle.y - swingAnkle.y) > 0.04;
-
-        if (!state.flightStarted) {
-          if (kneeForward && ankleLifted && (videoTime - state.lastStepTime) > 0.14) {
-            state.flightStarted = true;
-            state.flightStartTime = videoTime;
-            state.flightPeakY = swingAnkle.y;
-          }
-        } else {
-          if (swingAnkle.y < state.flightPeakY) state.flightPeakY = swingAnkle.y;
-          const airTime = videoTime - state.flightStartTime;
-          const touchedDown = swingAnkle.y >= stanceAnkle.y - 0.025 && airTime >= 0.12;
-          if (touchedDown) {
-            state.stepConfirmCount += 1;
-            if (state.stepConfirmCount >= 2) {
-              const idx = PHASE_ORDER.indexOf(state.phaseKey);
-              const nextKey = idx >= 3 && idx < PHASE_ORDER.length - 1 ? PHASE_ORDER[idx + 1] : '2';
-              state.phaseKey = nextKey;
+        // 1) Hazır pozisyonunda kalçayı kaldırma anı (1.0 sn duraklama)
+        if (state.phaseKey === 'kurulum') {
+          const lifted = (state.baseHipY - hip.y) > 0.065 && hipSpeed < 0.25;
+          if (lifted) {
+            state.hipLiftConfirm += 1;
+            if (state.hipLiftConfirm >= 3) {
+              state.phaseKey = 'hazir';
               state.lastStepTime = videoTime;
-              state.flightStarted = false;
-              state.stepConfirmCount = 0;
-              state.extPeakDeg = 0;
-              state.activeDriveFoot = state.activeDriveFoot === 'left' ? 'right' : 'left';
               updatePhaseUI();
-              maybeFreeze(nextKey);
+              maybeFreeze('hazir');
             }
           } else {
-            state.stepConfirmCount = 0;
+            state.hipLiftConfirm = 0;
+          }
+          return;
+        }
+
+        // 2) Çıkış kilidi (takozdan yatay ayrılma)
+        if (!state.launched) {
+          if (Math.abs(hip.x - state.baseHipX) > 0.10 && hipSpeed > 0.24 && (videoTime - state.lastStepTime) > 0.25) {
+            state.launched = true;
+            state.lastStepTime = videoTime;
+          }
+          return;
+        }
+
+        // 3) Birinci adımda triple extension anı (2.0 sn duraklama + kol duruşu)
+        if (state.phaseKey === 'hazir') {
+          const leftExt = computeAngleDeg(leftHip, leftKnee, leftAnkle);
+          const rightExt = computeAngleDeg(rightHip, rightKnee, rightAnkle);
+          const maxExt = Math.max(leftExt, rightExt);
+
+          if (maxExt >= 158) {
+            state.extConfirmCount += 1;
+            if (maxExt > state.extPeakDeg) state.extPeakDeg = maxExt;
+          } else if (state.extPeakDeg >= 158 && maxExt < state.extPeakDeg - 7 && state.extConfirmCount >= 2 && (videoTime - state.lastStepTime) > 0.16) {
+            state.phaseKey = '1';
+            state.lastStepTime = videoTime;
+            updatePhaseUI();
+            maybeFreeze('1');
+          } else {
+            state.extConfirmCount = 0;
           }
         }
       }
@@ -845,17 +794,6 @@
       function rateArm(elbowDeg, t) {
         if (elbowDeg >= t.armMin && elbowDeg <= t.armMax) return COLORS.green;
         if (elbowDeg >= t.armMin - t.armTol && elbowDeg <= t.armMax + t.armTol) return COLORS.yellow;
-        return COLORS.red;
-      }
-
-      function estimateHeelCm(stanceAnkle, swingAnkle, stanceKnee) {
-        const shinPx = Math.max(0.06, Math.hypot(stanceKnee.x - stanceAnkle.x, stanceKnee.y - stanceAnkle.y));
-        return Math.round((Math.max(0, stanceAnkle.y - swingAnkle.y) / shinPx) * 42);
-      }
-
-      function rateHeel(cm) {
-        if (cm <= 10) return COLORS.green;
-        if (cm <= 20) return COLORS.yellow;
         return COLORS.red;
       }
 
@@ -882,12 +820,11 @@
         const torsoLean = computeTorsoLeanDeg(stSh, stHp);
         const extAngle = computeAngleDeg(h, k, a);
         const swingKneeAngle = computeAngleDeg(sh, sk, sa);
-        const lArmAngle = computeAngleDeg(lSh, lEl, lWr);
-        const rArmAngle = computeAngleDeg(rSh, rEl, rWr);
+        const lArmAngle = computeAngleDeg(lm[11], lm[13], lm[15]);
+        const rArmAngle = computeAngleDeg(lm[12], lm[14], lm[16]);
 
         const torsoColor = rateTorso(torsoLean, target);
         const extColor = rateTripleExtension(extAngle, target);
-        const heelColor = target.checkHeel ? rateHeel(estimateHeelCm(stAn, swAn, stKn)) : COLORS.green;
         const lArmColor = rateArm(lArmAngle, target);
         const rArmColor = rateArm(rArmAngle, target);
 
@@ -897,7 +834,7 @@
 
         ctx.strokeStyle = torsoColor; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(h.x, h.y); ctx.stroke();
         ctx.strokeStyle = extColor; ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(k.x, k.y); ctx.lineTo(a.x, a.y); ctx.stroke();
-        ctx.strokeStyle = heelColor; ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(sk.x, sk.y); ctx.lineTo(sa.x, sa.y); ctx.stroke();
+        ctx.strokeStyle = '#38bdf8'; ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(sk.x, sk.y); ctx.lineTo(sa.x, sa.y); ctx.stroke();
         ctx.strokeStyle = lArmColor; ctx.beginPath(); ctx.moveTo(lSh.x, lSh.y); ctx.lineTo(lEl.x, lEl.y); ctx.lineTo(lWr.x, lWr.y); ctx.stroke();
         ctx.strokeStyle = rArmColor; ctx.beginPath(); ctx.moveTo(rSh.x, rSh.y); ctx.lineTo(rEl.x, rEl.y); ctx.lineTo(rWr.x, rWr.y); ctx.stroke();
 
@@ -905,14 +842,17 @@
         drawJointDot(ctx, h.x, h.y, torsoColor, dr);
         drawJointDot(ctx, k.x, k.y, extColor, dr);
         drawJointDot(ctx, a.x, a.y, extColor, dr);
-        drawJointDot(ctx, sk.x, sk.y, heelColor, dr);
-        drawJointDot(ctx, sa.x, sa.y, heelColor, dr);
         drawJointDot(ctx, lEl.x, lEl.y, lArmColor, dr);
         drawJointDot(ctx, rEl.x, rEl.y, rArmColor, dr);
 
         drawAngleTag(ctx, canvas, h.x, h.y, torsoLean + '°', torsoColor);
-        if (target.checkExt) drawAngleTag(ctx, canvas, k.x, k.y, extAngle + '°', extColor);
-        else drawAngleTag(ctx, canvas, sk.x, sk.y, swingKneeAngle + '°', heelColor);
+        if (target.checkExt) {
+          drawAngleTag(ctx, canvas, k.x, k.y, extAngle + '°', extColor);
+          drawAngleTag(ctx, canvas, lEl.x, lEl.y, 'L ' + lArmAngle + '°', lArmColor);
+          drawAngleTag(ctx, canvas, rEl.x, rEl.y, 'R ' + rArmAngle + '°', rArmColor);
+        } else {
+          drawAngleTag(ctx, canvas, sk.x, sk.y, swingKneeAngle + '°', '#38bdf8');
+        }
       }
 
       function drawManualPoints(canvas, video) {
@@ -1078,7 +1018,7 @@
       }
 
       function startShot() {
-        resetPhaseTracker(); state.phaseKey = 'cikis'; updatePhaseUI();
+        resetPhaseTracker(); state.phaseKey = 'hazir'; updatePhaseUI();
         state.shotPerfMs = performance.now(); state.reactionMs = null; state.reactionPart = null;
         if (mediaStream) ensurePose().then(() => startPoseLoop());
         playExitSound(); triggerFlash('flashOverlay', 'flash-active', 300);
@@ -1257,7 +1197,8 @@
           state.phaseKey = state.phaseMode;
           updatePhaseUI();
           const t = PHASE_TARGETS[state.phaseMode];
-          if (t && t.freezeSec > 0 && state.poseOverlayEnabled) triggerFreezeForPhase(state.phaseMode, t.freezeSec);
+          const dur = (t && t.freezeSec > 0) ? t.freezeSec : 1.5;
+          if (state.poseOverlayEnabled) triggerFreezeForPhase(state.phaseMode, dur);
         } else {
           clearFreeze();
           updatePhaseUI();
