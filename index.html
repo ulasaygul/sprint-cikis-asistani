@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.30 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.31 • 31.12</p>
         </div>
       </div>
 
@@ -305,7 +305,7 @@
 
     <div class="pointer-events-none absolute bottom-0 left-0 right-0 p-3 z-10 flex flex-col gap-2">
       <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/80 border border-white/15 rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-center gap-1.5">
-        <button type="button" data-phase="auto" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200">Oto (1. Adım)</button>
+        <button type="button" data-phase="auto" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200">Oto (1. Adım + Topuk)</button>
         <button type="button" data-phase="1" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 1 (2sn)</button>
         <span id="phaseNotePill" class="text-[10px] font-bold text-slate-300 px-1.5">180° Ext · 45° Gövde · 10cm Topuk</span>
       </div>
@@ -332,16 +332,13 @@
     (function () {
       const COLORS = { green: '#10b981', yellow: '#f59e0b', red: '#ef4444' };
 
-      // Tolerans: ±10° Yeşil, ±10..20° Sarı, >20° Kırmızı
       const TOL_GREEN = 10;
       const TOL_YELLOW = 20;
 
-      // 1. Adım (Triple Extension / Toe-Off) hedefleri
-      const TARGET_EXT_DEG = 180;      // Diz - Kalça - Sırt doğrusu
-      const TARGET_GROUND_DEG = 45;    // Gövdenin yere göre ideal eğimi
-      const FREEZE_DURATION_SEC = 2.0; // Sadece 1. adımda 2 saniye durdur
+      const TARGET_EXT_DEG = 180;
+      const TARGET_GROUND_DEG = 45;
+      const FREEZE_DURATION_SEC = 2.0;
 
-      // İlk 3 adımda düşük topuk sınırı (~10 cm referanslı normalize yükseklik)
       const HEEL_LIMIT_CM = 10;
       const HEEL_LIMIT_NORM = 0.062;
 
@@ -351,26 +348,31 @@
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
-        phaseMode: 'auto', // 'auto' | '1'
-        // Sadece 1. adım triple-extension yakalama
+        phaseMode: 'auto',
+        // 1. adım triple-extension yakalama
         step1Captured: false,
         step1PeakScore: -999,
         step1PeakTime: 0,
         step1PeakLandmarks: null,
         step1DropCount: 0,
-        // İlk 3 adım topuk izi ve 10 cm üstü yüksek çekiş uyarıları
+        // İlk 3 adım yüksek topuk yakalama (iz çizgisi yok, sadece eşik aşımında 2 sn durdur + nokta)
         groundY: null,
-        ankleTrail: [], // { x, y, over, stepIdx, cm }
         stepCount: 0,
         inSwing: false,
         swingPeakCm: 0,
         swingPeakPt: null,
-        highHeelAlerts: [], // { stepIdx, x, y, cm }
+        swingPeakTime: 0,
+        highHeelAlerts: [],
         seekingToPeak: false,
         prevReplayTime: 0,
         shotPerfMs: null, trackedHandIdx: null, trackedHandName: null,
         baselineHand: null, reactionMs: null, reactionPart: null,
-        freezeActive: false, freezeUntilMs: 0, freezeLandmarks: null
+        freezeActive: false,
+        freezeType: null, // 'ext' | 'heel'
+        freezeLabel: '',
+        freezeUntilMs: 0,
+        freezeLandmarks: null,
+        freezeHeelAlert: null
       };
 
       const byId = (id) => document.getElementById(id);
@@ -615,30 +617,41 @@
 
       function clearFreeze() {
         clearTimeout(freezeTimer); freezeTimer = null;
-        state.freezeActive = false; state.freezeUntilMs = 0; state.freezeLandmarks = null; state.seekingToPeak = false;
+        state.freezeActive = false;
+        state.freezeType = null;
+        state.freezeLabel = '';
+        state.freezeUntilMs = 0;
+        state.freezeLandmarks = null;
+        state.freezeHeelAlert = null;
+        state.seekingToPeak = false;
         const pill = byId('freezePill');
         if (pill) pill.classList.add('hidden');
         const c = byId('replayPoseCanvas');
         if (c && !state.manualMode) c.getContext('2d').clearRect(0, 0, c.width, c.height);
       }
 
-      function triggerStep1Freeze(peakTime, peakLm) {
+      function triggerFreeze(type, label, peakTime, payload) {
         const vid = byId('replayVideo');
         if (!vid) return;
         clearFreeze();
         state.freezeActive = true;
+        state.freezeType = type;
+        state.freezeLabel = label;
         state.freezeUntilMs = performance.now() + FREEZE_DURATION_SEC * 1000;
-        state.freezeLandmarks = peakLm || lastLandmarks;
+        if (type === 'ext') state.freezeLandmarks = payload || lastLandmarks;
+        else state.freezeHeelAlert = payload || null;
         vid.pause();
 
         const pill = byId('freezePill');
         if (pill) {
-          pill.textContent = '1. ADIM TRIPLE EXT · ' + FREEZE_DURATION_SEC.toFixed(1) + 's';
+          pill.textContent = label + ' · ' + FREEZE_DURATION_SEC.toFixed(1) + 's';
           pill.classList.remove('hidden');
         }
 
         const drawNow = () => {
-          if (state.freezeLandmarks) drawStep1Overlay(byId('replayPoseCanvas'), vid, state.freezeLandmarks);
+          const canvas = byId('replayPoseCanvas');
+          if (type === 'ext' && state.freezeLandmarks) drawStep1Overlay(canvas, vid, state.freezeLandmarks);
+          else if (type === 'heel' && state.freezeHeelAlert) drawHeelDotOverlay(canvas, vid, state.freezeHeelAlert);
         };
 
         if (typeof peakTime === 'number' && !isNaN(peakTime) && Math.abs((vid.currentTime || 0) - peakTime) > 0.015) {
@@ -673,11 +686,11 @@
         state.step1PeakLandmarks = null;
         state.step1DropCount = 0;
         state.groundY = null;
-        state.ankleTrail = [];
         state.stepCount = 0;
         state.inSwing = false;
         state.swingPeakCm = 0;
         state.swingPeakPt = null;
+        state.swingPeakTime = 0;
         state.highHeelAlerts = [];
         updatePhaseUI();
       }
@@ -742,9 +755,9 @@
         }
       }
 
-      // İlk 3 adımda topuk/ayak bileği izi ve 10 cm sınırını geçen çekişleri kaydet
-      function trackFirstThreeStepsHeel(lm) {
-        if (!lm || lm.length < 29 || state.stepCount >= 3) return;
+      // İlk 3 adımda: çizgi yok, sadece topuk 10 cm üstüne çıkarsa o anı 2 sn durdur + kırmızı nokta
+      function trackFirstThreeStepsHeel(lm, videoTime) {
+        if (!lm || lm.length < 29 || state.stepCount >= 3 || state.freezeActive) return;
         const lAn = lm[27], rAn = lm[28];
         if (!lAn || !rAn) return;
 
@@ -752,7 +765,6 @@
         if (state.groundY === null) state.groundY = maxAnY;
         else state.groundY = Math.max(state.groundY * 0.85 + maxAnY * 0.15, maxAnY);
 
-        // Salınımda öne gelen ayağı (daha düşük y'ye sahip ayak bileği) takip et
         const swingAn = lAn.y < rAn.y ? lAn : rAn;
         const liftNorm = Math.max(0, state.groundY - swingAn.y);
         const estCm = Math.round((liftNorm / HEEL_LIMIT_NORM) * HEEL_LIMIT_CM);
@@ -763,94 +775,83 @@
           state.stepCount = Math.min(3, state.stepCount + 1);
           state.swingPeakCm = estCm;
           state.swingPeakPt = { x: swingAn.x, y: swingAn.y };
+          state.swingPeakTime = videoTime;
         } else if (state.inSwing) {
           if (estCm > state.swingPeakCm) {
             state.swingPeakCm = estCm;
             state.swingPeakPt = { x: swingAn.x, y: swingAn.y };
+            state.swingPeakTime = videoTime;
           }
           if (liftNorm < HEEL_LIMIT_NORM * 0.45) {
             if (state.swingPeakCm > HEEL_LIMIT_CM && state.swingPeakPt) {
-              state.highHeelAlerts.push({
+              const alertObj = {
                 stepIdx: state.stepCount,
                 x: state.swingPeakPt.x,
                 y: state.swingPeakPt.y,
                 cm: state.swingPeakCm
-              });
+              };
+              state.highHeelAlerts.push(alertObj);
               updatePhaseUI();
+              triggerFreeze('heel', 'A' + alertObj.stepIdx + ' YÜKSEK TOPUK +' + alertObj.cm + 'cm', state.swingPeakTime, alertObj);
             }
             state.inSwing = false;
             state.swingPeakCm = 0;
             state.swingPeakPt = null;
           }
         }
-
-        state.ankleTrail.push({
-          x: swingAn.x,
-          y: swingAn.y,
-          over: overLimit,
-          stepIdx: state.stepCount || 1,
-          cm: estCm
-        });
-        if (state.ankleTrail.length > 90) state.ankleTrail.shift();
       }
 
       function detectStep1TripleExtension(lm, videoTime) {
         if (!state.poseOverlayEnabled || state.seekingToPeak || !lm || lm.length < 29) return;
         if (videoTime < 0.15) return;
 
-        trackFirstThreeStepsHeel(lm);
+        if (!state.step1Captured && state.phaseMode === 'auto') {
+          const trailingLeft = lm[27].x <= lm[28].x;
+          const sh = trailingLeft ? lm[11] : lm[12];
+          const hp = trailingLeft ? lm[23] : lm[24];
+          const kn = trailingLeft ? lm[25] : lm[26];
+          const an = trailingLeft ? lm[27] : lm[28];
+          if (sh && hp && kn && an) {
+            const tripleExtDeg = computeAngleDeg(sh, hp, kn);
+            const kneeExtDeg = computeAngleDeg(hp, kn, an);
+            const score = tripleExtDeg * 0.7 + kneeExtDeg * 0.3;
 
-        if (state.step1Captured || state.phaseMode !== 'auto') return;
-
-        const trailingLeft = lm[27].x <= lm[28].x;
-        const sh = trailingLeft ? lm[11] : lm[12];
-        const hp = trailingLeft ? lm[23] : lm[24];
-        const kn = trailingLeft ? lm[25] : lm[26];
-        const an = trailingLeft ? lm[27] : lm[28];
-        if (!sh || !hp || !kn || !an) return;
-
-        const tripleExtDeg = computeAngleDeg(sh, hp, kn);
-        const kneeExtDeg = computeAngleDeg(hp, kn, an);
-        const score = tripleExtDeg * 0.7 + kneeExtDeg * 0.3;
-
-        if (tripleExtDeg >= 145) {
-          if (score >= state.step1PeakScore - 0.5) {
-            if (score > state.step1PeakScore) {
-              state.step1PeakScore = score;
-              state.step1PeakTime = videoTime;
-              state.step1PeakLandmarks = lm.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility }));
-            }
-            state.step1DropCount = 0;
-          } else if ((state.step1PeakScore - score) >= 3.0) {
-            state.step1DropCount += 1;
-            if (state.step1DropCount >= 2) {
-              state.step1Captured = true;
-              updatePhaseUI();
-              triggerStep1Freeze(state.step1PeakTime, state.step1PeakLandmarks);
+            if (tripleExtDeg >= 145) {
+              if (score >= state.step1PeakScore - 0.5) {
+                if (score > state.step1PeakScore) {
+                  state.step1PeakScore = score;
+                  state.step1PeakTime = videoTime;
+                  state.step1PeakLandmarks = lm.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility }));
+                }
+                state.step1DropCount = 0;
+              } else if ((state.step1PeakScore - score) >= 3.0) {
+                state.step1DropCount += 1;
+                if (state.step1DropCount >= 2) {
+                  state.step1Captured = true;
+                  updatePhaseUI();
+                  triggerFreeze('ext', '1. ADIM TRIPLE EXT', state.step1PeakTime, state.step1PeakLandmarks);
+                  return;
+                }
+              }
             }
           }
         }
+
+        // 1. adım yakalandıktan sonra (veya paralel) ilk 3 adımda yüksek topuk kontrolü
+        if (state.step1Captured) {
+          trackFirstThreeStepsHeel(lm, videoTime);
+        }
       }
 
-      function drawHeelTrailOnly(canvas, video) {
-        if (!canvas || !video || !state.ankleTrail.length) return;
+      function drawHeelDotOverlay(canvas, video, alertObj) {
+        if (!canvas || !video || !alertObj) return;
         syncCanvasToVideo(canvas, video);
         const ctx = canvas.getContext('2d');
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         const r = getVideoRenderRect(canvas, video);
-        const px = (p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h });
-
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 3;
-        for (let i = 1; i < state.ankleTrail.length; i++) {
-          const a = px(state.ankleTrail[i - 1]), b = px(state.ankleTrail[i]);
-          ctx.strokeStyle = state.ankleTrail[i].over ? COLORS.red : 'rgba(148, 163, 184, 0.55)';
-          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-        }
-        state.highHeelAlerts.forEach((al) => {
-          const p = px(al);
-          drawJointDot(ctx, p.x, p.y, COLORS.red, 6);
-          drawAngleTag(ctx, canvas, p.x, p.y, 'A' + al.stepIdx + ' +' + al.cm + 'cm', COLORS.red);
-        });
+        const p = { x: r.x + alertObj.x * r.w, y: r.y + alertObj.y * r.h };
+        drawJointDot(ctx, p.x, p.y, COLORS.red, 10);
+        drawAngleTag(ctx, canvas, p.x, p.y, 'A' + alertObj.stepIdx + ' +' + alertObj.cm + 'cm', COLORS.red);
       }
 
       function drawStep1Overlay(canvas, video, lm) {
@@ -860,18 +861,6 @@
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         const r = getVideoRenderRect(canvas, video);
         const px = (p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h });
-
-        // İnce topuk izi (görüntü kirliliği yapmadan)
-        if (state.ankleTrail.length > 1) {
-          ctx.save();
-          ctx.lineWidth = 2.5;
-          for (let i = 1; i < state.ankleTrail.length; i++) {
-            const ta = px(state.ankleTrail[i - 1]), tb = px(state.ankleTrail[i]);
-            ctx.strokeStyle = state.ankleTrail[i].over ? COLORS.red : 'rgba(148, 163, 184, 0.45)';
-            ctx.beginPath(); ctx.moveTo(ta.x, ta.y); ctx.lineTo(tb.x, tb.y); ctx.stroke();
-          }
-          ctx.restore();
-        }
 
         const trailingLeft = lm[27].x <= lm[28].x;
         const shLm = trailingLeft ? lm[11] : lm[12];
@@ -915,13 +904,6 @@
 
         drawAngleTag(ctx, canvas, h.x, h.y, 'EXT ' + tripleExtDeg + '°', extColor);
         drawAngleTag(ctx, canvas, s.x, s.y, 'YER ' + groundDeg + '°', groundColor);
-
-        // Sadece 10 cm sınırını geçen adımlarda topuk uyarısı
-        state.highHeelAlerts.forEach((al) => {
-          const p = px(al);
-          drawJointDot(ctx, p.x, p.y, COLORS.red, 6);
-          drawAngleTag(ctx, canvas, p.x, p.y, 'A' + al.stepIdx + ' +' + al.cm + 'cm', COLORS.red);
-        });
       }
 
       function drawManualPoints(canvas, video) {
@@ -985,8 +967,11 @@
           if (modalOpen && state.freezeActive) {
             const rem = Math.max(0, (state.freezeUntilMs - nowMs) / 1000);
             const pill = byId('freezePill');
-            if (pill) pill.textContent = '1. ADIM TRIPLE EXT · ' + rem.toFixed(1) + 's';
-            if (state.freezeLandmarks && canvas && vid) drawStep1Overlay(canvas, vid, state.freezeLandmarks);
+            if (pill) pill.textContent = state.freezeLabel + ' · ' + rem.toFixed(1) + 's';
+            if (canvas && vid) {
+              if (state.freezeType === 'ext' && state.freezeLandmarks) drawStep1Overlay(canvas, vid, state.freezeLandmarks);
+              else if (state.freezeType === 'heel' && state.freezeHeelAlert) drawHeelDotOverlay(canvas, vid, state.freezeHeelAlert);
+            }
             rafId = requestAnimationFrame(tick);
             return;
           }
@@ -1006,11 +991,8 @@
             }
           }
 
-          if (canvas && !modalOpen) {
+          if (canvas && !state.manualMode) {
             canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-          } else if (modalOpen && canvas && !state.manualMode) {
-            if (state.poseOverlayEnabled && state.ankleTrail.length > 1) drawHeelTrailOnly(canvas, vid);
-            else canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
           }
           rafId = requestAnimationFrame(tick);
         };
@@ -1284,7 +1266,7 @@
         if (state.phaseMode === '1' && state.poseOverlayEnabled) {
           const lm = state.step1PeakLandmarks || lastLandmarks;
           const t = state.step1PeakTime || null;
-          triggerStep1Freeze(t, lm);
+          triggerFreeze('ext', '1. ADIM TRIPLE EXT', t, lm);
         } else {
           clearFreeze();
         }
