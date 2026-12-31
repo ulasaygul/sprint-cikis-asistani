@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.41 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.42 • 31.12</p>
         </div>
       </div>
 
@@ -191,7 +191,7 @@
       </button>
 
       <button id="calibrationRecBtn" type="button" class="w-full py-3 rounded-2xl bg-amber-500/15 border border-amber-400/60 text-amber-200 font-extrabold text-xs tracking-wide active:scale-[0.99] transition">
-        ⚡ Kalibrasyon Kaydı (Ses + Flaş, 3 sn)
+        ⚡ Otomatik Kalibrasyon (Ses + Flaş, 3 sn)
       </button>
 
       <button id="uploadGalleryToolbarBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#151c28] border border-cyan-500/40 text-cyan-200 font-bold text-xs tracking-wide active:scale-[0.99] transition">
@@ -208,8 +208,8 @@
           <span class="text-xs font-bold text-slate-200">Kayıt Gecikmesi Düşümü</span>
           <span id="lagVal" class="text-xs font-black text-cyan-300 tabular-nums">0 ms</span>
         </div>
-        <input id="lagInput" type="range" min="0" max="500" value="0" step="5" class="w-full" />
-        <span class="text-[10px] text-slate-400">Kalibrasyon klibinde flaş–ses farkını okuyup buraya gir; reaksiyon süresinden düşülür.</span>
+        <input id="lagInput" type="range" min="0" max="600" value="0" step="5" class="w-full" />
+        <span id="lagHintText" class="text-[10px] text-slate-400">Otomatik kalibrasyon flaş karesini yakalayıp bu sürgüyü kendi günceller.</span>
       </div>
 
       <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 grid grid-cols-2 gap-3">
@@ -286,9 +286,10 @@
   <div id="fullscreenReplayModal" role="dialog" aria-modal="true" aria-label="Ağır Çekim Tekrar">
     <video id="replayVideo" playsinline loop class="w-full h-full object-contain bg-black"></video>
     <canvas id="replayPoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-[5]"></canvas>
+    <canvas id="lumaProbeCanvas" width="64" height="36" class="hidden"></canvas>
 
     <div class="pointer-events-none absolute top-0 left-0 right-0 flex items-start justify-between gap-2 p-3 z-10">
-      <div class="flex flex-col items-start gap-1.5 max-w-[64%]">
+      <div class="flex flex-col items-start gap-1.5 max-w-[66%]">
         <div class="flex flex-wrap items-center gap-1.5">
           <span id="replaySpeedPill" class="px-3 py-1 rounded-full bg-black/75 border border-white/15 text-emerald-300 text-xs font-extrabold tabular-nums">1x</span>
           <span id="replayHoldPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-amber-400/40 text-amber-300 text-xs font-extrabold tabular-nums">Bekleme: 2.43 sn</span>
@@ -349,6 +350,7 @@
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         cameraLagMs: 0, calibrationClipMode: false,
+        recStartPerfMs: null, calibTriggerOffsetMs: 250, calibDetectedMs: null, calibBaselineLuma: null, calibScanning: false,
         tiltLeftActive: false,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
         phaseMode: 'auto',
@@ -363,13 +365,12 @@
       let audioCtx = null, reverbBuffer = null, audioDest = null, mediaStream = null, micStream = null, recorderStream = null;
       let mediaRecorder = null, recordedChunks = [], currentClipBlob = null, currentClipMime = 'video/webm', currentClipUrl = null;
       let preRollTimer = null, prepTimer = null, holdTimer = null, recTimer = null, recStopTimer = null, freezeTimer = null;
-      let poseInstance = null, poseLoading = false, poseBusy = false, rafId = null;
+      let poseInstance = null, poseLoading = false, poseBusy = false, rafId = null, calibRafId = null;
       let lastLandmarks = null, lastSentTime = -1, lastSendMs = 0;
 
       function getActiveRollDeg() { return state.tiltLeftActive ? -90 : 0; }
       function syncTiltButtonUI() {
-        const btn = byId('tiltLeftBtn');
-        if (!btn) return;
+        const btn = byId('tiltLeftBtn'); if (!btn) return;
         btn.setAttribute('aria-pressed', String(state.tiltLeftActive));
         btn.className = state.tiltLeftActive
           ? 'w-full py-3 rounded-2xl bg-cyan-500/20 border border-cyan-400 text-cyan-200 font-extrabold text-sm tracking-wide active:scale-[0.99] transition flex items-center justify-center gap-2'
@@ -381,14 +382,10 @@
         const x = pt.x - 0.5, y = pt.y - 0.5;
         return rollDeg === -90 ? { x: -y + 0.5, y: x + 0.5, z: pt.z, visibility: pt.visibility } : pt;
       }
-      function toSceneLandmarks(lm) {
-        const roll = getActiveRollDeg();
-        return (!lm || !roll) ? lm : lm.map((p) => rotatePtToScene(p, roll));
-      }
+      function toSceneLandmarks(lm) { const roll = getActiveRollDeg(); return (!lm || !roll) ? lm : lm.map((p) => rotatePtToScene(p, roll)); }
 
       function showToast(msg, variant = 'info') {
-        const box = byId('toastBox'), txt = byId('toastText');
-        if (!box || !txt) return;
+        const box = byId('toastBox'), txt = byId('toastText'); if (!box || !txt) return;
         txt.textContent = msg;
         box.className = variant === 'warning'
           ? 'rounded-2xl bg-amber-950/90 border border-amber-500/60 px-3.5 py-2.5 text-xs font-semibold text-amber-100 flex items-start justify-between gap-2'
@@ -400,22 +397,14 @@
         try {
           if (!audioCtx) {
             const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (Ctx) {
-              audioCtx = new Ctx();
-              audioDest = audioCtx.createMediaStreamDestination();
-            }
+            if (Ctx) { audioCtx = new Ctx(); audioDest = audioCtx.createMediaStreamDestination(); }
           }
           if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
           byId('audioDot').className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
           byId('audioStateText').textContent = 'Ses: Aktif';
         } catch (e) { showToast('Ses hatası: ' + e.message, 'warning'); }
       }
-
-      function connectAudioOut(node) {
-        if (!audioCtx) return;
-        node.connect(audioCtx.destination);
-        if (audioDest) node.connect(audioDest);
-      }
+      function connectAudioOut(node) { if (!audioCtx) return; node.connect(audioCtx.destination); if (audioDest) node.connect(audioDest); }
 
       function makeSoftClipCurve(amount) {
         const samples = 44100, curve = new Float32Array(samples), deg = Math.PI / 180;
@@ -480,8 +469,7 @@
             window.speechSynthesis.cancel();
             const u = new SpeechSynthesisUtterance(state.setCommandMode === 'set' ? 'Set!' : 'Dikkat!');
             u.lang = state.setCommandMode === 'set' ? 'en-US' : 'tr-TR';
-            u.onerror = () => playBeep();
-            window.speechSynthesis.speak(u); return;
+            u.onerror = () => playBeep(); window.speechSynthesis.speak(u); return;
           }
         } catch (_) {}
         playBeep();
@@ -494,20 +482,70 @@
       }
 
       async function triggerShotFlash() {
-        triggerFlash('flashOverlay', 'flash-active', 250);
+        triggerFlash('flashOverlay', 'flash-active', 280);
         const track = mediaStream && mediaStream.getVideoTracks && mediaStream.getVideoTracks()[0];
         if (!track || typeof track.applyConstraints !== 'function') return;
         try {
           await track.applyConstraints({ advanced: [{ torch: true }] });
-          setTimeout(() => { track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); }, 220);
+          setTimeout(() => { track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); }, 250);
         } catch (_) {}
       }
 
       function triggerFlash(id, cls, ms) {
-        const el = byId(id);
-        if (!el) return;
+        const el = byId(id); if (!el) return;
         el.classList.remove('hidden', cls); void el.offsetWidth; el.classList.add(cls);
         setTimeout(() => { el.classList.add('hidden'); el.classList.remove(cls); }, ms);
+      }
+
+      function measureFrameLuma(vid) {
+        const c = byId('lumaProbeCanvas');
+        if (!c || !vid || vid.readyState < 2) return null;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        try {
+          ctx.drawImage(vid, 0, 0, c.width, c.height);
+          const d = ctx.getImageData(0, 0, c.width, c.height).data;
+          let sum = 0;
+          for (let i = 0; i < d.length; i += 4) sum += (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+          return sum / (d.length / 4);
+        } catch (_) { return null; }
+      }
+
+      function stopCalibScanner() {
+        if (calibRafId) { cancelAnimationFrame(calibRafId); calibRafId = null; }
+        state.calibScanning = false;
+      }
+
+      function startCalibScanner(vid) {
+        stopCalibScanner();
+        if (!state.calibrationClipMode || !vid) return;
+        state.calibScanning = true;
+        state.calibDetectedMs = null;
+        state.calibBaselineLuma = null;
+        updateReactionPill();
+
+        const step = () => {
+          if (!state.calibScanning || !byId('fullscreenReplayModal').classList.contains('is-open')) { stopCalibScanner(); return; }
+          const luma = measureFrameLuma(vid);
+          const tMs = Math.round((vid.currentTime || 0) * 1000);
+          if (luma !== null) {
+            if (state.calibBaselineLuma === null || tMs < Math.max(80, state.calibTriggerOffsetMs - 100)) {
+              state.calibBaselineLuma = state.calibBaselineLuma === null ? luma : (state.calibBaselineLuma * 0.8 + luma * 0.2);
+            } else if (tMs >= state.calibTriggerOffsetMs && (luma - state.calibBaselineLuma) >= 22) {
+              const rawLag = Math.max(0, tMs - state.calibTriggerOffsetMs);
+              state.calibDetectedMs = rawLag;
+              state.cameraLagMs = Math.min(600, Math.round(rawLag / 5) * 5);
+              byId('lagInput').value = String(state.cameraLagMs);
+              byId('lagVal').textContent = state.cameraLagMs + ' ms';
+              byId('lagHintText').textContent = 'Otomatik ölçüldü: Flaş ' + tMs + ' ms, Tetik ' + state.calibTriggerOffsetMs + ' ms → Gecikme ' + rawLag + ' ms.';
+              updateReactionPill();
+              showToast('Kalibrasyon tamam: Tespit edilen gecikme ~' + rawLag + ' ms (sürgüye işlendi).');
+              stopCalibScanner();
+              return;
+            }
+          }
+          calibRafId = requestAnimationFrame(step);
+        };
+        calibRafId = requestAnimationFrame(step);
       }
 
       function getRecorderMime() {
@@ -519,8 +557,7 @@
       function buildClipFilename(mime, isCalib) {
         const d = new Date(), pad = (n) => String(n).padStart(2, '0');
         const stamp = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '-' + pad(d.getHours()) + '-' + pad(d.getMinutes());
-        const prefix = isCalib ? 'kalibrasyon-ses-flas-' : 'sprint-cikis-';
-        return prefix + stamp + '.' + ((mime || '').includes('mp4') ? 'mp4' : 'webm');
+        return (isCalib ? 'kalibrasyon-ses-flas-' : 'sprint-cikis-') + stamp + '.' + ((mime || '').includes('mp4') ? 'mp4' : 'webm');
       }
 
       async function saveCurrentClip() {
@@ -615,8 +652,16 @@
       function updateReactionPill() {
         const pill = byId('replayReactionPill'); if (!pill) return;
         if (state.calibrationClipMode) {
-          pill.textContent = 'Kalibrasyon Klibi · Gecikme: ' + state.cameraLagMs + ' ms';
-          pill.className = 'px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-amber-200 text-xs font-extrabold tabular-nums';
+          if (state.calibDetectedMs !== null) {
+            pill.textContent = 'Ölçülen Gecikme: ~' + state.calibDetectedMs + ' ms (Kaydedildi)';
+            pill.className = 'px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-400 text-emerald-200 text-xs font-extrabold tabular-nums';
+          } else if (state.calibScanning) {
+            pill.textContent = 'Flaş taranıyor...';
+            pill.className = 'px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-amber-200 text-xs font-extrabold tabular-nums';
+          } else {
+            pill.textContent = 'Flaş algılanamadı · Gecikme: ' + state.cameraLagMs + ' ms';
+            pill.className = 'px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-amber-200 text-xs font-extrabold tabular-nums';
+          }
           pill.classList.remove('hidden');
           return;
         }
@@ -720,7 +765,7 @@
             poseBusy = false; if (!r.poseLandmarks || r.poseLandmarks.length < 29) return;
             lastLandmarks = r.poseLandmarks; measureReactionFromLandmarks(lastLandmarks);
             const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open'), vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
-            if (modalOpen && vid && state.poseOverlayEnabled && !state.freezeActive && !state.seekingToPeak) detectStep1TripleExtension(lastLandmarks, vid.currentTime || 0);
+            if (modalOpen && vid && state.poseOverlayEnabled && !state.freezeActive && !state.seekingToPeak && !state.calibrationClipMode) detectStep1TripleExtension(lastLandmarks, vid.currentTime || 0);
           });
           poseInstance = pose;
         } catch (_) { poseInstance = null; } finally { poseLoading = false; }
@@ -733,7 +778,7 @@
         const tick = (nowMs) => {
           const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
           const needSilentReaction = !modalOpen && mediaStream && state.shotPerfMs !== null && state.reactionMs === null && !state.calibrationClipMode;
-          if (!state.poseOverlayEnabled && !needSilentReaction) { rafId = null; return; }
+          if ((!state.poseOverlayEnabled && !needSilentReaction) || (modalOpen && state.calibrationClipMode)) { rafId = null; return; }
           const canvas = byId(modalOpen ? 'replayPoseCanvas' : 'livePoseCanvas'), vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
           if (modalOpen && state.freezeActive) {
             const pill = byId('freezePill'); if (pill) pill.textContent = state.freezeLabel + ' · ' + Math.max(0, (state.freezeUntilMs - nowMs) / 1000).toFixed(1) + 's';
@@ -755,8 +800,7 @@
         const on = state.poseOverlayEnabled, liveBtn = byId('liveAnalyzeToggleBtn'), modalBtn = byId('modalAnalyzeToggleBtn');
         if (liveBtn) {
           liveBtn.setAttribute('aria-pressed', String(on));
-          liveBtn.className = (on ? '' : 'hidden ') + (mediaStream ? '' : 'hidden ') + 'absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full bg-emerald-950/75 border border-emerald-400/60 text-[10px] font-bold text-emerald-200 flex items-center gap-1.5';
-          if (mediaStream) liveBtn.classList.remove('hidden');
+          liveBtn.className = (mediaStream ? '' : 'hidden ') + 'absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full ' + (on ? 'bg-emerald-950/75 border-emerald-400/60 text-emerald-200' : 'bg-black/55 border-white/15 text-slate-300') + ' border text-[10px] font-bold flex items-center gap-1.5';
           byId('liveAnalyzeDot').className = on ? 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block' : 'w-1.5 h-1.5 rounded-full bg-slate-400 inline-block';
           byId('liveAnalyzeLabel').textContent = on ? 'Analiz: Açık' : 'Analiz: Kapalı';
         }
@@ -772,7 +816,7 @@
 
       function openModal(url, fileName, canSave) {
         const modal = byId('fullscreenReplayModal'), vid = byId('replayVideo'); if (!modal || !vid) return;
-        resetStep1Tracker(); state.prevReplayTime = 0; state.manualPoints = []; state.manualMode = false; lastSentTime = -1;
+        stopCalibScanner(); resetStep1Tracker(); state.prevReplayTime = 0; state.manualPoints = []; state.manualMode = false; lastSentTime = -1;
         vid.src = url; vid.muted = false; vid.playbackRate = state.playbackSpeed; vid.currentTime = 0;
         byId('modalSaveBtn').classList.toggle('hidden', !canSave);
         const filePill = byId('replayFilePill');
@@ -786,10 +830,11 @@
 
         if (fileName) byId('replayReactionPill').classList.add('hidden'); else updateReactionPill();
         if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x';
-        syncAnalyzeUI(); modal.classList.add('is-open'); vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
+        syncAnalyzeUI(); modal.classList.add('is-open');
+        vid.play().then(() => { if (state.calibrationClipMode) startCalibScanner(vid); }).catch(() => { vid.muted = true; vid.play().then(() => { if (state.calibrationClipMode) startCalibScanner(vid); }).catch(() => {}); });
       }
 
-      function closeModal() { clearFreeze(); stopPoseLoop(); byId('fullscreenReplayModal').classList.remove('is-open'); byId('replayVideo').pause(); if (mediaStream && state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop()); }
+      function closeModal() { stopCalibScanner(); clearFreeze(); stopPoseLoop(); byId('fullscreenReplayModal').classList.remove('is-open'); byId('replayVideo').pause(); if (mediaStream && state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop()); }
 
       function buildRecorderStream() {
         const tracks = [];
@@ -815,6 +860,7 @@
               openModal(currentClipUrl, null, true);
             }
           };
+          state.recStartPerfMs = performance.now();
           mediaRecorder.start(100); byId('recBadgeText').textContent = badgeLabel || 'KAYIT'; byId('recordingOverlay').classList.remove('hidden'); return true;
         } catch (_) { return false; }
       }
@@ -830,7 +876,12 @@
         resetStep1Tracker(); state.shotPerfMs = performance.now(); state.reactionMs = null; state.reactionPart = null;
         if (mediaStream && !state.calibrationClipMode) ensurePose().then(() => startPoseLoop());
         const rec = alreadyRecording || beginRecordingSession(state.calibrationClipMode ? 'KALİBRASYON' : 'KAYIT');
-        setTimeout(() => { playExitSound(); triggerShotFlash(); }, rec ? 180 : 0);
+        const delayMs = rec ? state.calibTriggerOffsetMs : 0;
+        setTimeout(() => {
+          state.shotPerfMs = performance.now();
+          playExitSound();
+          triggerShotFlash();
+        }, delayMs);
 
         const total = (durationOverrideSec || state.recordSeconds) * 1000, start = performance.now();
         byId('recBadgeText').textContent = rec ? (state.calibrationClipMode ? 'KALİBRASYON' : 'KAYIT') : 'ÇIKIŞ';
@@ -847,9 +898,11 @@
         ensureAudio(); closeModal(); stopSeq();
         if (!mediaStream) { showToast('Önce Kamerayı Başlat ile arka kamerayı aç.', 'warning'); return; }
         state.calibrationClipMode = true;
+        state.calibTriggerOffsetMs = 250;
+        state.calibDetectedMs = null;
         state.lastHoldDurationSec = null; state.shotPerfMs = null; state.reactionMs = null; state.reactionPart = null;
         byId('startBtn').classList.add('hidden'); byId('stopBtn').classList.remove('hidden');
-        startShot(false, 3);
+        startShot(false, 2.5);
       }
 
       function startSeq() {
