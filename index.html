@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.33 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.34 • 31.12</p>
         </div>
       </div>
 
@@ -339,10 +339,10 @@
       const TARGET_GROUND_DEG = 45;
       const FREEZE_DURATION_SEC = 2.0;
 
-      // Zeminden ayak parmak ucu (31/32) yüksekliği sınırı (~10 cm)
+      // Motion blur ve zemin kayması toleransı için biraz daha tutucu eşik
       const TOE_LIMIT_CM = 10;
-      const TOE_LIMIT_NORM = 0.062;
-      const FOOT_LEN_FALLBACK_FACTOR = 0.45; // Parmak ucu düşük güvenilirlikte ayak boyu payı
+      const TOE_LIMIT_NORM = 0.085;
+      const FOOT_LEN_FALLBACK_FACTOR = 0.50;
 
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
@@ -351,18 +351,17 @@
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
         phaseMode: 'auto',
-        // 1. adım triple-extension yakalama
         step1Captured: false,
         step1PeakScore: -999,
         step1PeakTime: 0,
         step1PeakLandmarks: null,
         step1DropCount: 0,
-        // Zemin-parmak ucu dönüşümlü odak (koşucu ekranda olduğu sürece)
         groundToeY: null,
-        focusFoot: null, // 'left' | 'right' | null
+        groundSamples: 0,
+        focusFoot: null,
         feet: {
-          left:  { locked: false, active: false, peakCm: 0, peakPt: null, peakTime: 0 },
-          right: { locked: false, active: false, peakCm: 0, peakPt: null, peakTime: 0 }
+          left:  { locked: false, active: false, overStreak: 0, peakCm: 0, peakPt: null, peakTime: 0 },
+          right: { locked: false, active: false, overStreak: 0, peakCm: 0, peakPt: null, peakTime: 0 }
         },
         alertCounter: 0,
         highToeAlerts: [],
@@ -371,7 +370,7 @@
         shotPerfMs: null, trackedHandIdx: null, trackedHandName: null,
         baselineHand: null, reactionMs: null, reactionPart: null,
         freezeActive: false,
-        freezeType: null, // 'ext' | 'toe'
+        freezeType: null,
         freezeLabel: '',
         freezeUntilMs: 0,
         freezeLandmarks: null,
@@ -689,9 +688,10 @@
         state.step1PeakLandmarks = null;
         state.step1DropCount = 0;
         state.groundToeY = null;
+        state.groundSamples = 0;
         state.focusFoot = null;
-        state.feet.left = { locked: false, active: false, peakCm: 0, peakPt: null, peakTime: 0 };
-        state.feet.right = { locked: false, active: false, peakCm: 0, peakPt: null, peakTime: 0 };
+        state.feet.left = { locked: false, active: false, overStreak: 0, peakCm: 0, peakPt: null, peakTime: 0 };
+        state.feet.right = { locked: false, active: false, overStreak: 0, peakCm: 0, peakPt: null, peakTime: 0 };
         state.alertCounter = 0;
         state.highToeAlerts = [];
         updatePhaseUI();
@@ -758,7 +758,7 @@
         }
       }
 
-      // Zemin hattı (parmak ucu 31/32 en düşük y zarfı) ile parmak ucu yüksekliğini ölç
+      // Zemin hattını ilk karelerde kilitleyip, kadraj içi dönüşümlü parmak ucu yüksekliği ölç
       function trackAlternatingToeHeight(lm, videoTime) {
         if (!lm || lm.length < 33 || state.freezeActive) return;
 
@@ -767,29 +767,39 @@
           { key: 'right', label: 'SAĞ', an: lm[28], toe: lm[32] }
         ];
 
-        // Dinamik zemin çizgisi: zemine en yakın parmak ucu (veya görünürlük düşükse ayak bileği)
         const candYs = [];
         for (const e of entries) {
           const toeVis = e.toe && typeof e.toe.visibility === 'number' ? e.toe.visibility : 0;
           const anVis = e.an && typeof e.an.visibility === 'number' ? e.an.visibility : 0;
-          if (e.toe && toeVis >= 0.25) candYs.push(e.toe.y);
-          else if (e.an && anVis >= 0.25) candYs.push(e.an.y);
+          const inFrame = (e.toe && e.toe.x > 0.06 && e.toe.x < 0.94) || (e.an && e.an.x > 0.06 && e.an.x < 0.94);
+          if (!inFrame) continue;
+          if (e.toe && toeVis >= 0.45) candYs.push(e.toe.y);
+          else if (e.an && anVis >= 0.45) candYs.push(e.an.y);
         }
         if (!candYs.length) return;
 
         const maxFloorY = Math.max(...candYs);
-        if (state.groundToeY === null) state.groundToeY = maxFloorY;
-        else state.groundToeY = Math.max(state.groundToeY * 0.90 + maxFloorY * 0.10, maxFloorY);
+        if (state.groundToeY === null) {
+          state.groundToeY = maxFloorY;
+          state.groundSamples = 1;
+        } else if (state.groundSamples < 12) {
+          state.groundToeY = Math.max(state.groundToeY, maxFloorY);
+          state.groundSamples += 1;
+        } else if (maxFloorY > state.groundToeY) {
+          state.groundToeY = state.groundToeY * 0.7 + maxFloorY * 0.3;
+        }
 
         for (const e of entries) {
           const f = state.feet[e.key];
           const toeVis = e.toe && typeof e.toe.visibility === 'number' ? e.toe.visibility : 0;
           const anVis = e.an && typeof e.an.visibility === 'number' ? e.an.visibility : 0;
-          const useToe = e.toe && toeVis >= 0.30;
-          const pt = useToe ? e.toe : (anVis >= 0.30 ? e.an : null);
-          if (!pt) continue;
+          const useToe = e.toe && toeVis >= 0.45;
+          const pt = useToe ? e.toe : (anVis >= 0.45 ? e.an : null);
+          if (!pt || pt.x < 0.06 || pt.x > 0.94) {
+            f.overStreak = 0;
+            continue;
+          }
 
-          // Parmak ucu görünürlüğü zayıfsa ayak uzunluğu payı ekle
           const footLen = (e.an && e.toe) ? Math.hypot(e.toe.x - e.an.x, e.toe.y - e.an.y) : 0;
           const fallbackPad = useToe ? 0 : footLen * FOOT_LEN_FALLBACK_FACTOR;
           const limitNorm = TOE_LIMIT_NORM + fallbackPad;
@@ -798,10 +808,10 @@
           const estCm = Math.round((liftNorm / TOE_LIMIT_NORM) * TOE_LIMIT_CM);
           const overLimit = liftNorm > limitNorm;
 
-          // Ayak yere indiğinde kilidini aç
           if (liftNorm < TOE_LIMIT_NORM * 0.45) {
             f.locked = false;
             f.active = false;
+            f.overStreak = 0;
             f.peakCm = 0;
             f.peakPt = null;
             continue;
@@ -810,6 +820,7 @@
           if (state.focusFoot && state.focusFoot !== e.key && f.locked) continue;
 
           if (overLimit && !f.locked) {
+            f.overStreak += 1;
             if (!f.active) {
               f.active = true;
               f.peakCm = estCm;
@@ -821,10 +832,11 @@
               f.peakTime = videoTime;
             }
 
-            if (f.peakCm > TOE_LIMIT_CM && f.peakPt) {
+            if (f.overStreak >= 2 && f.peakCm > TOE_LIMIT_CM && f.peakPt) {
               const otherKey = e.key === 'left' ? 'right' : 'left';
               f.locked = true;
               f.active = false;
+              f.overStreak = 0;
               state.feet[otherKey].locked = false;
               state.focusFoot = otherKey;
               state.alertCounter += 1;
@@ -835,13 +847,16 @@
                 footLabel: e.label,
                 x: f.peakPt.x,
                 y: f.peakPt.y,
-                cm: f.peakCm
+                cm: f.peakCm,
+                groundY: state.groundToeY
               };
               state.highToeAlerts.push(alertObj);
               updatePhaseUI();
               triggerFreeze('toe', e.label + ' PARMAK UCU +' + alertObj.cm + 'cm', f.peakTime, alertObj);
               return;
             }
+          } else {
+            f.overStreak = 0;
           }
         }
       }
@@ -895,8 +910,9 @@
         const r = getVideoRenderRect(canvas, video);
         const p = { x: r.x + alertObj.x * r.w, y: r.y + alertObj.y * r.h };
 
-        if (state.groundToeY !== null) {
-          const gy = r.y + state.groundToeY * r.h;
+        const gyNorm = typeof alertObj.groundY === 'number' ? alertObj.groundY : state.groundToeY;
+        if (gyNorm !== null) {
+          const gy = r.y + gyNorm * r.h;
           ctx.save();
           ctx.setLineDash([6, 6]);
           ctx.strokeStyle = 'rgba(248, 250, 252, 0.35)';
