@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.24 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.25 • 31.12</p>
         </div>
       </div>
 
@@ -356,7 +356,7 @@
 
       const byId = (id) => document.getElementById(id);
       let audioCtx = null, reverbBuffer = null, mediaStream = null, mediaRecorder = null, recordedChunks = [], currentClipBlob = null, currentClipMime = 'video/webm', currentClipUrl = null;
-      let prepTimer = null, holdTimer = null, recTimer = null, recStopTimer = null, freezeTimer = null;
+      let preRollTimer = null, prepTimer = null, holdTimer = null, recTimer = null, recStopTimer = null, freezeTimer = null;
       let poseInstance = null, poseLoading = false, poseBusy = false, rafId = null;
       let lastLandmarks = null, lastSentTime = -1, lastSendMs = 0;
 
@@ -694,7 +694,6 @@
         }
       }
 
-      // Sadeleştirilmiş otomatik yakalama: (1) Hazır'da kalça kaldırma, (2) Adım 1 triple extension
       function updateAutoPhase(lm, videoTime, isReplay) {
         if (!state.poseOverlayEnabled || state.phaseMode !== 'auto' || !lm || lm.length < 29) return;
         const leftHip = lm[23], rightHip = lm[24];
@@ -707,7 +706,6 @@
         const hipY = (leftHip.y + rightHip.y) / 2;
         if (state.baseHipY === null) { state.baseHipY = hipY; }
         else if (hipY > state.baseHipY && state.phaseKey === 'kurulum') {
-          // Atlet daha derin çömeldiyse referansı güncelle
           state.baseHipY = hipY;
         }
 
@@ -720,7 +718,6 @@
           }
         };
 
-        // 1) Hazır pozisyonunda kalça kaldırma
         if (state.phaseKey === 'kurulum') {
           if ((state.baseHipY - hipY) > 0.032) {
             state.hipLiftConfirm += 1;
@@ -736,7 +733,6 @@
           return;
         }
 
-        // 2) Birinci adımda triple extension + kol duruşu
         if (state.phaseKey === 'hazir' && (videoTime - state.lastStepTime) > 0.12) {
           const leftExt = computeAngleDeg(leftHip, leftKnee, leftAnkle);
           const rightExt = computeAngleDeg(rightHip, rightKnee, rightAnkle);
@@ -987,41 +983,48 @@
         if (mediaStream && state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop());
       }
 
+      function beginRecordingSession(badgeLabel) {
+        if (mediaRecorder && mediaRecorder.state === 'recording') return false;
+        if (!mediaStream || !window.MediaRecorder) return false;
+        recordedChunks = [];
+        const mime = getRecorderMime();
+        currentClipMime = mime || 'video/webm';
+        try {
+          mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+          mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
+          mediaRecorder.onstop = () => {
+            if (recordedChunks.length > 0) {
+              if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
+              const outMime = mediaRecorder.mimeType || currentClipMime || 'video/webm';
+              currentClipMime = outMime;
+              currentClipBlob = new Blob(recordedChunks, { type: outMime });
+              currentClipUrl = URL.createObjectURL(currentClipBlob);
+              openModal(currentClipUrl, null, true);
+            }
+          };
+          mediaRecorder.start(100);
+          byId('recBadgeText').textContent = badgeLabel || 'KAYIT';
+          byId('recordingOverlay').classList.remove('hidden');
+          return true;
+        } catch (_) { return false; }
+      }
+
       function stopSeq(msg) {
-        clearInterval(prepTimer); clearTimeout(holdTimer); clearInterval(recTimer); clearTimeout(recStopTimer);
-        prepTimer = holdTimer = recTimer = recStopTimer = null;
+        clearTimeout(preRollTimer); clearInterval(prepTimer); clearTimeout(holdTimer); clearInterval(recTimer); clearTimeout(recStopTimer);
+        preRollTimer = prepTimer = holdTimer = recTimer = recStopTimer = null;
         if (mediaRecorder && mediaRecorder.state === 'recording') { try { mediaRecorder.stop(); } catch (_) {} }
         byId('countdownOverlay').classList.add('hidden'); byId('recordingOverlay').classList.add('hidden'); byId('recordProgressWrap').classList.add('hidden');
         byId('startBtn').classList.remove('hidden'); byId('stopBtn').classList.add('hidden');
         if (msg) showToast(msg);
       }
 
-      function startShot() {
+      function startShot(alreadyRecording) {
         resetPhaseTracker(); state.phaseKey = 'hazir'; updatePhaseUI();
         state.shotPerfMs = performance.now(); state.reactionMs = null; state.reactionPart = null;
         if (mediaStream) ensurePose().then(() => startPoseLoop());
         playExitSound(); triggerFlash('flashOverlay', 'flash-active', 300);
 
-        let rec = false;
-        if (mediaStream && window.MediaRecorder) {
-          recordedChunks = [];
-          const mime = getRecorderMime(); currentClipMime = mime || 'video/webm';
-          try {
-            mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
-            mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
-            mediaRecorder.onstop = () => {
-              if (recordedChunks.length > 0) {
-                if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
-                const outMime = mediaRecorder.mimeType || currentClipMime || 'video/webm';
-                currentClipMime = outMime; currentClipBlob = new Blob(recordedChunks, { type: outMime });
-                currentClipUrl = URL.createObjectURL(currentClipBlob);
-                openModal(currentClipUrl, null, true);
-              }
-            };
-            mediaRecorder.start(100); rec = true;
-          } catch (_) {}
-        }
-
+        const rec = alreadyRecording || beginRecordingSession('KAYIT');
         const total = state.recordSeconds * 1000, start = performance.now();
         byId('recBadgeText').textContent = rec ? 'KAYIT' : 'ÇIKIŞ';
         byId('recordingOverlay').classList.remove('hidden'); byId('recordProgressWrap').classList.remove('hidden');
@@ -1047,6 +1050,14 @@
         state.trackedHandName = null; state.baselineHand = null; state.reactionMs = null; state.reactionPart = null;
         if (mediaStream) ensurePose().then(() => startPoseLoop());
         byId('startBtn').classList.add('hidden'); byId('stopBtn').classList.remove('hidden');
+
+        let preStarted = false;
+        const preRollMs = Math.max(0, (state.prepSeconds - 1) * 1000);
+        if (mediaStream) {
+          if (preRollMs === 0) preStarted = beginRecordingSession('ÖN KAYIT');
+          else preRollTimer = setTimeout(() => { preStarted = beginRecordingSession('ÖN KAYIT'); }, preRollMs);
+        }
+
         let rem = state.prepSeconds;
         byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem; byId('countdownNumber').textContent = String(rem);
         byId('countdownNumber').classList.remove('hidden'); byId('holdIndicator').classList.add('hidden'); byId('countdownOverlay').classList.remove('hidden');
@@ -1062,7 +1073,10 @@
               ? Math.floor((state.minRandomDelay + Math.random() * Math.max(0, state.maxRandomDelay - state.minRandomDelay)) * 1000)
               : 500;
             state.lastHoldDurationSec = delayMs / 1000;
-            holdTimer = setTimeout(() => { byId('countdownOverlay').classList.add('hidden'); startShot(); }, delayMs);
+            holdTimer = setTimeout(() => {
+              byId('countdownOverlay').classList.add('hidden');
+              startShot(preStarted || (mediaRecorder && mediaRecorder.state === 'recording'));
+            }, delayMs);
           }
         }, 1000);
       }
