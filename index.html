@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.34 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.35 • 31.12</p>
         </div>
       </div>
 
@@ -305,9 +305,9 @@
 
     <div class="pointer-events-none absolute bottom-0 left-0 right-0 p-3 z-10 flex flex-col gap-2">
       <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/80 border border-white/15 rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-center gap-1.5">
-        <button type="button" data-phase="auto" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200">Oto (1. Adım + Parmak Ucu)</button>
+        <button type="button" data-phase="auto" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200">Oto (1. Adım + Diz-Bilek)</button>
         <button type="button" data-phase="1" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 1 (2sn)</button>
-        <span id="phaseNotePill" class="text-[10px] font-bold text-slate-300 px-1.5">180° Ext · 45° Gövde · 10cm Parmak Ucu</span>
+        <span id="phaseNotePill" class="text-[10px] font-bold text-slate-300 px-1.5">180° Ext · 45° Gövde · Diz-Bilek Paralel</span>
       </div>
 
       <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/80 border border-white/15 rounded-2xl px-3 py-2 flex items-center gap-2">
@@ -339,10 +339,10 @@
       const TARGET_GROUND_DEG = 45;
       const FREEZE_DURATION_SEC = 2.0;
 
-      // Motion blur ve zemin kayması toleransı için biraz daha tutucu eşik
-      const TOE_LIMIT_CM = 10;
-      const TOE_LIMIT_NORM = 0.085;
-      const FOOT_LEN_FALLBACK_FACTOR = 0.50;
+      // Diz-bilek yatay paralellik eşiği:
+      // Bilek dizin altına yeterince inmiyorsa (dy / seg < 0.28 veya yatay hat açısı <= 16°) aşırı kaldırma
+      const KNEE_ANKLE_PARALLEL_DEG = 16;
+      const KNEE_ANKLE_MIN_DROP_RATIO = 0.28;
 
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
@@ -356,15 +356,13 @@
         step1PeakTime: 0,
         step1PeakLandmarks: null,
         step1DropCount: 0,
-        groundToeY: null,
-        groundSamples: 0,
-        focusFoot: null,
+        focusFoot: null, // 'left' | 'right' | null
         feet: {
-          left:  { locked: false, active: false, overStreak: 0, peakCm: 0, peakPt: null, peakTime: 0 },
-          right: { locked: false, active: false, overStreak: 0, peakCm: 0, peakPt: null, peakTime: 0 }
+          left:  { locked: false, active: false, overStreak: 0, peakDeg: 180, peakPt: null, peakKneePt: null, peakTime: 0 },
+          right: { locked: false, active: false, overStreak: 0, peakDeg: 180, peakPt: null, peakKneePt: null, peakTime: 0 }
         },
         alertCounter: 0,
-        highToeAlerts: [],
+        highLiftAlerts: [],
         seekingToPeak: false,
         prevReplayTime: 0,
         shotPerfMs: null, trackedHandIdx: null, trackedHandName: null,
@@ -374,7 +372,7 @@
         freezeLabel: '',
         freezeUntilMs: 0,
         freezeLandmarks: null,
-        freezeToeAlert: null
+        freezeLiftAlert: null
       };
 
       const byId = (id) => document.getElementById(id);
@@ -624,7 +622,7 @@
         state.freezeLabel = '';
         state.freezeUntilMs = 0;
         state.freezeLandmarks = null;
-        state.freezeToeAlert = null;
+        state.freezeLiftAlert = null;
         state.seekingToPeak = false;
         const pill = byId('freezePill');
         if (pill) pill.classList.add('hidden');
@@ -641,7 +639,7 @@
         state.freezeLabel = label;
         state.freezeUntilMs = performance.now() + FREEZE_DURATION_SEC * 1000;
         if (type === 'ext') state.freezeLandmarks = payload || lastLandmarks;
-        else state.freezeToeAlert = payload || null;
+        else state.freezeLiftAlert = payload || null;
         vid.pause();
 
         const pill = byId('freezePill');
@@ -653,7 +651,7 @@
         const drawNow = () => {
           const canvas = byId('replayPoseCanvas');
           if (type === 'ext' && state.freezeLandmarks) drawStep1Overlay(canvas, vid, state.freezeLandmarks);
-          else if (type === 'toe' && state.freezeToeAlert) drawToeDotOverlay(canvas, vid, state.freezeToeAlert);
+          else if (type === 'lift' && state.freezeLiftAlert) drawLiftOverlay(canvas, vid, state.freezeLiftAlert);
         };
 
         if (typeof peakTime === 'number' && !isNaN(peakTime) && Math.abs((vid.currentTime || 0) - peakTime) > 0.015) {
@@ -687,21 +685,19 @@
         state.step1PeakTime = 0;
         state.step1PeakLandmarks = null;
         state.step1DropCount = 0;
-        state.groundToeY = null;
-        state.groundSamples = 0;
         state.focusFoot = null;
-        state.feet.left = { locked: false, active: false, overStreak: 0, peakCm: 0, peakPt: null, peakTime: 0 };
-        state.feet.right = { locked: false, active: false, overStreak: 0, peakCm: 0, peakPt: null, peakTime: 0 };
+        state.feet.left = { locked: false, active: false, overStreak: 0, peakDeg: 180, peakPt: null, peakKneePt: null, peakTime: 0 };
+        state.feet.right = { locked: false, active: false, overStreak: 0, peakDeg: 180, peakPt: null, peakKneePt: null, peakTime: 0 };
         state.alertCounter = 0;
-        state.highToeAlerts = [];
+        state.highLiftAlerts = [];
         updatePhaseUI();
       }
 
       function updatePhaseUI() {
         if (byId('phaseNotePill')) {
           const focusTxt = state.focusFoot ? (state.focusFoot === 'left' ? 'Odak: Sol' : 'Odak: Sağ') : 'Odak: İki Ayak';
-          byId('phaseNotePill').textContent = state.highToeAlerts.length
-            ? focusTxt + ' · ' + state.highToeAlerts.slice(-2).map((a) => a.footLabel + ' +' + a.cm + 'cm').join(', ')
+          byId('phaseNotePill').textContent = state.highLiftAlerts.length
+            ? focusTxt + ' · ' + state.highLiftAlerts.slice(-2).map((a) => a.footLabel + ' ' + a.deg + '°').join(', ')
             : '180° Ext · 45° Gövde · ' + focusTxt;
         }
         document.querySelectorAll('.phase-opt').forEach((b) => {
@@ -758,81 +754,64 @@
         }
       }
 
-      // Zemin hattını ilk karelerde kilitleyip, kadraj içi dönüşümlü parmak ucu yüksekliği ölç
-      function trackAlternatingToeHeight(lm, videoTime) {
-        if (!lm || lm.length < 33 || state.freezeActive) return;
+      // Diz-bilek yatay paralellik analizi (zeminden bağımsız, dönüşümlü ayak kilidi ile)
+      function trackAlternatingKneeAnkleLevel(lm, videoTime) {
+        if (!lm || lm.length < 29 || state.freezeActive) return;
 
         const entries = [
-          { key: 'left',  label: 'SOL', an: lm[27], toe: lm[31] },
-          { key: 'right', label: 'SAĞ', an: lm[28], toe: lm[32] }
+          { key: 'left',  label: 'SOL', knee: lm[25], ankle: lm[27] },
+          { key: 'right', label: 'SAĞ', knee: lm[26], ankle: lm[28] }
         ];
-
-        const candYs = [];
-        for (const e of entries) {
-          const toeVis = e.toe && typeof e.toe.visibility === 'number' ? e.toe.visibility : 0;
-          const anVis = e.an && typeof e.an.visibility === 'number' ? e.an.visibility : 0;
-          const inFrame = (e.toe && e.toe.x > 0.06 && e.toe.x < 0.94) || (e.an && e.an.x > 0.06 && e.an.x < 0.94);
-          if (!inFrame) continue;
-          if (e.toe && toeVis >= 0.45) candYs.push(e.toe.y);
-          else if (e.an && anVis >= 0.45) candYs.push(e.an.y);
-        }
-        if (!candYs.length) return;
-
-        const maxFloorY = Math.max(...candYs);
-        if (state.groundToeY === null) {
-          state.groundToeY = maxFloorY;
-          state.groundSamples = 1;
-        } else if (state.groundSamples < 12) {
-          state.groundToeY = Math.max(state.groundToeY, maxFloorY);
-          state.groundSamples += 1;
-        } else if (maxFloorY > state.groundToeY) {
-          state.groundToeY = state.groundToeY * 0.7 + maxFloorY * 0.3;
-        }
 
         for (const e of entries) {
           const f = state.feet[e.key];
-          const toeVis = e.toe && typeof e.toe.visibility === 'number' ? e.toe.visibility : 0;
-          const anVis = e.an && typeof e.an.visibility === 'number' ? e.an.visibility : 0;
-          const useToe = e.toe && toeVis >= 0.45;
-          const pt = useToe ? e.toe : (anVis >= 0.45 ? e.an : null);
-          if (!pt || pt.x < 0.06 || pt.x > 0.94) {
+          const kVis = e.knee && typeof e.knee.visibility === 'number' ? e.knee.visibility : 0;
+          const aVis = e.ankle && typeof e.ankle.visibility === 'number' ? e.ankle.visibility : 0;
+          if (!e.knee || !e.ankle || kVis < 0.45 || aVis < 0.45) {
+            f.overStreak = 0;
+            continue;
+          }
+          if (e.ankle.x < 0.06 || e.ankle.x > 0.94 || e.knee.x < 0.06 || e.knee.x > 0.94) {
             f.overStreak = 0;
             continue;
           }
 
-          const footLen = (e.an && e.toe) ? Math.hypot(e.toe.x - e.an.x, e.toe.y - e.an.y) : 0;
-          const fallbackPad = useToe ? 0 : footLen * FOOT_LEN_FALLBACK_FACTOR;
-          const limitNorm = TOE_LIMIT_NORM + fallbackPad;
+          const dx = Math.max(0.0001, Math.abs(e.knee.x - e.ankle.x));
+          const dy = Math.abs(e.ankle.y - e.knee.y);
+          const segLen = Math.max(0.0001, Math.hypot(dx, dy));
 
-          const liftNorm = Math.max(0, state.groundToeY - pt.y);
-          const estCm = Math.round((liftNorm / TOE_LIMIT_NORM) * TOE_LIMIT_CM);
-          const overLimit = liftNorm > limitNorm;
+          // Yatay düzleme paralellik açısı (0° = tam yatay, 90° = dikey)
+          const levelDeg = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
+          // Bilek dizin ne kadar altında (dikey normalleştirilmiş oran)
+          const dropRatio = (e.ankle.y - e.knee.y) / segLen;
 
-          if (liftNorm < TOE_LIMIT_NORM * 0.45) {
+          // Ayak tekrar belirgin şekilde diz altına indiğinde (güvenli bölge) kilidi aç
+          if (dropRatio >= 0.62 && levelDeg >= 38) {
             f.locked = false;
             f.active = false;
             f.overStreak = 0;
-            f.peakCm = 0;
+            f.peakDeg = 180;
             f.peakPt = null;
+            f.peakKneePt = null;
             continue;
           }
 
           if (state.focusFoot && state.focusFoot !== e.key && f.locked) continue;
 
-          if (overLimit && !f.locked) {
+          // Diz ve bilek yatay paralelliğe yaklaştıysa (aşırı yüksek topuk / kaldırma)
+          const overLevel = (levelDeg <= KNEE_ANKLE_PARALLEL_DEG) || (dropRatio < KNEE_ANKLE_MIN_DROP_RATIO);
+
+          if (overLevel && !f.locked) {
             f.overStreak += 1;
-            if (!f.active) {
+            if (!f.active || levelDeg < f.peakDeg) {
               f.active = true;
-              f.peakCm = estCm;
-              f.peakPt = { x: pt.x, y: pt.y };
-              f.peakTime = videoTime;
-            } else if (estCm > f.peakCm) {
-              f.peakCm = estCm;
-              f.peakPt = { x: pt.x, y: pt.y };
+              f.peakDeg = levelDeg;
+              f.peakPt = { x: e.ankle.x, y: e.ankle.y };
+              f.peakKneePt = { x: e.knee.x, y: e.knee.y };
               f.peakTime = videoTime;
             }
 
-            if (f.overStreak >= 2 && f.peakCm > TOE_LIMIT_CM && f.peakPt) {
+            if (f.overStreak >= 2 && f.peakPt && f.peakKneePt) {
               const otherKey = e.key === 'left' ? 'right' : 'left';
               f.locked = true;
               f.active = false;
@@ -845,14 +824,13 @@
                 id: state.alertCounter,
                 foot: e.key,
                 footLabel: e.label,
-                x: f.peakPt.x,
-                y: f.peakPt.y,
-                cm: f.peakCm,
-                groundY: state.groundToeY
+                ankle: f.peakPt,
+                knee: f.peakKneePt,
+                deg: f.peakDeg
               };
-              state.highToeAlerts.push(alertObj);
+              state.highLiftAlerts.push(alertObj);
               updatePhaseUI();
-              triggerFreeze('toe', e.label + ' PARMAK UCU +' + alertObj.cm + 'cm', f.peakTime, alertObj);
+              triggerFreeze('lift', e.label + ' DİZ-BİLEK ' + alertObj.deg + '°', f.peakTime, alertObj);
               return;
             }
           } else {
@@ -862,7 +840,7 @@
       }
 
       function detectStep1TripleExtension(lm, videoTime) {
-        if (!state.poseOverlayEnabled || state.seekingToPeak || !lm || lm.length < 33) return;
+        if (!state.poseOverlayEnabled || state.seekingToPeak || !lm || lm.length < 29) return;
         if (videoTime < 0.15) return;
 
         if (!state.step1Captured && state.phaseMode === 'auto') {
@@ -898,31 +876,30 @@
         }
 
         if (state.step1Captured) {
-          trackAlternatingToeHeight(lm, videoTime);
+          trackAlternatingKneeAnkleLevel(lm, videoTime);
         }
       }
 
-      function drawToeDotOverlay(canvas, video, alertObj) {
+      function drawLiftOverlay(canvas, video, alertObj) {
         if (!canvas || !video || !alertObj) return;
         syncCanvasToVideo(canvas, video);
         const ctx = canvas.getContext('2d');
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         const r = getVideoRenderRect(canvas, video);
-        const p = { x: r.x + alertObj.x * r.w, y: r.y + alertObj.y * r.h };
+        const k = { x: r.x + alertObj.knee.x * r.w, y: r.y + alertObj.knee.y * r.h };
+        const a = { x: r.x + alertObj.ankle.x * r.w, y: r.y + alertObj.ankle.y * r.h };
 
-        const gyNorm = typeof alertObj.groundY === 'number' ? alertObj.groundY : state.groundToeY;
-        if (gyNorm !== null) {
-          const gy = r.y + gyNorm * r.h;
-          ctx.save();
-          ctx.setLineDash([6, 6]);
-          ctx.strokeStyle = 'rgba(248, 250, 252, 0.35)';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath(); ctx.moveTo(r.x, gy); ctx.lineTo(r.x + r.w, gy); ctx.stroke();
-          ctx.restore();
-        }
+        // Diz-bilek yatay paralellik çizgisi
+        ctx.save();
+        ctx.setLineDash([7, 5]);
+        ctx.strokeStyle = COLORS.red;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(a.x, a.y); ctx.stroke();
+        ctx.restore();
 
-        drawJointDot(ctx, p.x, p.y, COLORS.red, 10);
-        drawAngleTag(ctx, canvas, p.x, p.y, alertObj.footLabel + ' +' + alertObj.cm + 'cm', COLORS.red);
+        drawJointDot(ctx, k.x, k.y, COLORS.yellow, 8);
+        drawJointDot(ctx, a.x, a.y, COLORS.red, 10);
+        drawAngleTag(ctx, canvas, a.x, a.y, alertObj.footLabel + ' ' + alertObj.deg + '°', COLORS.red);
       }
 
       function drawStep1Overlay(canvas, video, lm) {
@@ -1008,7 +985,7 @@
           pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.35, minTrackingConfidence: 0.35 });
           pose.onResults((r) => {
             poseBusy = false;
-            if (!r.poseLandmarks || r.poseLandmarks.length < 33) return;
+            if (!r.poseLandmarks || r.poseLandmarks.length < 29) return;
             lastLandmarks = r.poseLandmarks;
             measureReactionFromLandmarks(lastLandmarks);
             const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
@@ -1041,7 +1018,7 @@
             if (pill) pill.textContent = state.freezeLabel + ' · ' + rem.toFixed(1) + 's';
             if (canvas && vid) {
               if (state.freezeType === 'ext' && state.freezeLandmarks) drawStep1Overlay(canvas, vid, state.freezeLandmarks);
-              else if (state.freezeType === 'toe' && state.freezeToeAlert) drawToeDotOverlay(canvas, vid, state.freezeToeAlert);
+              else if (state.freezeType === 'lift' && state.freezeLiftAlert) drawLiftOverlay(canvas, vid, state.freezeLiftAlert);
             }
             rafId = requestAnimationFrame(tick);
             return;
