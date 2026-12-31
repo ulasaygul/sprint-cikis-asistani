@@ -94,7 +94,7 @@
         </div>
         <div>
           <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.26 • 31.12</p>
+          <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.27 • 31.12</p>
         </div>
       </div>
 
@@ -214,7 +214,7 @@
         <div class="flex items-center justify-between gap-2">
           <div>
             <span class="text-xs font-bold text-white block">Rastgele Bekleme Penceresi</span>
-            <span class="text-[11px] text-slate-400">HAZIR komutu sonrası sessiz bekleme</span>
+            <span class="text-[11px] text-slate-400">DİKKAT komutu sonrası sessiz bekleme</span>
           </div>
           <button id="randomToggleBtn" type="button" aria-pressed="true" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold border border-emerald-500 bg-emerald-500/20 text-emerald-300">AÇIK</button>
         </div>
@@ -238,11 +238,11 @@
 
       <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-200">Hazır Komutu</span>
-          <button id="testSetSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-300">Hazır Sesi Test</button>
+          <span class="text-xs font-bold text-slate-200">Dikkat Komutu</span>
+          <button id="testSetSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-300">Dikkat Sesi Test</button>
         </div>
         <div class="grid grid-cols-4 gap-1.5">
-          <button type="button" data-setmode="hazir" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-amber-500 bg-amber-500/20 text-amber-300">HAZIR</button>
+          <button type="button" data-setmode="hazir" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-amber-500 bg-amber-500/20 text-amber-300">DİKKAT</button>
           <button type="button" data-setmode="set" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">SET</button>
           <button type="button" data-setmode="beep" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Bip</button>
           <button type="button" data-setmode="off" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Kapalı</button>
@@ -285,7 +285,7 @@
           <span id="replayReactionPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-xs font-extrabold tabular-nums">Reaksiyon: ~0 ms</span>
         </div>
         <span id="replayFilePill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-[11px] font-bold truncate max-w-full">video.mp4</span>
-        <span id="freezePill" class="hidden px-3 py-1 rounded-full bg-black/85 border border-emerald-400/60 text-white text-xs font-black tabular-nums">HZR · 1.0s</span>
+        <span id="freezePill" class="hidden px-3 py-1 rounded-full bg-black/85 border border-emerald-400/60 text-white text-xs font-black tabular-nums">DİKKAT · 1.0s</span>
         <span id="manualHintPill" class="hidden px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold">Manuel: Omuz → Kalça → Diz dokun</span>
       </div>
 
@@ -305,10 +305,10 @@
 
     <div class="pointer-events-none absolute bottom-0 left-0 right-0 p-3 z-10 flex flex-col gap-2">
       <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/80 border border-white/15 rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-center gap-1.5">
-        <button type="button" data-phase="auto" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200">Oto (HZR+A1)</button>
-        <button type="button" data-phase="hazir" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Hazır</button>
+        <button type="button" data-phase="auto" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-cyan-500/25 border border-cyan-400 text-cyan-200">Oto (DİKKAT+A1)</button>
+        <button type="button" data-phase="hazir" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Dikkat</button>
         <button type="button" data-phase="1" class="phase-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 border border-white/15 text-slate-200">Adım 1</button>
-        <span id="phaseNotePill" class="text-[10px] font-bold text-slate-300 px-1.5">Oto · Hazır+A1</span>
+        <span id="phaseNotePill" class="text-[10px] font-bold text-slate-300 px-1.5">Oto · Dikkat+A1</span>
       </div>
 
       <div class="pointer-events-auto w-full max-w-xl mx-auto bg-black/80 border border-white/15 rounded-2xl px-3 py-2 flex items-center gap-2">
@@ -335,7 +335,7 @@
 
       const PHASE_TARGETS = {
         kurulum: { name: 'Kurulum', short: 'KRL', torsoMin: 18, torsoMax: 48, torsoTol: 10, extMin: 0, extIdeal: 0, checkExt: false, armMin: 120, armMax: 180, armTol: 15, freezeSec: 1.2 },
-        hazir:   { name: 'Hazır',   short: 'HZR', torsoMin: 20, torsoMax: 52, torsoTol: 10, extMin: 0, extIdeal: 0, checkExt: false, armMin: 125, armMax: 180, armTol: 15, freezeSec: 1.5 },
+        hazir:   { name: 'Dikkat',  short: 'DİKKAT', torsoMin: 20, torsoMax: 52, torsoTol: 10, extMin: 0, extIdeal: 0, checkExt: false, armMin: 125, armMax: 180, armTol: 15, freezeSec: 1.5 },
         '1':     { name: 'Adım 1',  short: 'A1',  torsoMin: 35, torsoMax: 62, torsoTol: 10, extMin: 148, extIdeal: 166, checkExt: true, armMin: 60, armMax: 125, armTol: 15, freezeSec: 2.2 }
       };
 
@@ -346,7 +346,6 @@
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
         phaseMode: 'auto', phaseKey: 'kurulum',
-        // Peak-tracking state (Hazır: en yüksek kalça; Adım 1: en yüksek triple extension)
         baseHipY: null,
         hipLiftStarted: false,
         hipPeakY: 999,
@@ -491,7 +490,7 @@
         try {
           if ('speechSynthesis' in window) {
             window.speechSynthesis.cancel();
-            const u = new SpeechSynthesisUtterance(state.setCommandMode === 'set' ? 'Set!' : 'Hazır');
+            const u = new SpeechSynthesisUtterance(state.setCommandMode === 'set' ? 'Set!' : 'Dikkat!');
             u.lang = state.setCommandMode === 'set' ? 'en-US' : 'tr-TR';
             u.onerror = () => playBeep();
             window.speechSynthesis.speak(u);
@@ -675,7 +674,7 @@
         const target = PHASE_TARGETS[key] || PHASE_TARGETS.kurulum;
         if (byId('phaseNotePill')) {
           byId('phaseNotePill').textContent = state.phaseMode === 'auto'
-            ? (state.phaseKey === 'kurulum' ? 'Oto · Tepe HZR+A1' : 'Oto · ' + target.name)
+            ? (state.phaseKey === 'kurulum' ? 'Oto · Tepe DİKKAT+A1' : 'Oto · ' + target.name)
             : target.name;
         }
         document.querySelectorAll('.phase-opt').forEach((b) => {
@@ -732,9 +731,6 @@
         }
       }
 
-      // Tepe (peak) yakalama:
-      // 1) Hazır: kalça en yukarı çıkıp (en küçük hipY) inmeye başladığında tam o tepe karede durdur.
-      // 2) Adım 1: triple extension açısı en yükseğe çıkıp düşmeye başladığında tam o tepe karede durdur.
       function updateAutoPhase(lm, videoTime, isReplay) {
         if (!state.poseOverlayEnabled || state.phaseMode !== 'auto' || state.seekingToPeak || !lm || lm.length < 29) return;
         const leftHip = lm[23], rightHip = lm[24];
@@ -750,7 +746,6 @@
           state.baseHipY = hipY;
         }
 
-        // 1) HAZIR TEPE KALÇA
         if (state.phaseKey === 'kurulum' && !state.freezeTriggered.hazir) {
           if (!state.hipLiftStarted && (state.baseHipY - hipY) > 0.032) {
             state.hipLiftStarted = true;
@@ -762,7 +757,6 @@
           }
 
           if (state.hipLiftStarted) {
-            // Daha yukarı çıktıysa (hipY küçüldüyse) tepeyi güncelle
             if (hipY <= state.hipPeakY + 0.002) {
               if (hipY < state.hipPeakY) {
                 state.hipPeakY = hipY;
@@ -786,7 +780,6 @@
           return;
         }
 
-        // 2) ADIM 1 TEPE TRIPLE EXTENSION
         if (state.phaseKey === 'hazir' && !state.freezeTriggered['1'] && (videoTime - state.lastStepTime) > 0.12) {
           const leftExt = computeAngleDeg(leftHip, leftKnee, leftAnkle);
           const rightExt = computeAngleDeg(rightHip, rightKnee, rightAnkle);
@@ -1130,7 +1123,7 @@
           if (rem > 0) { byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem; byId('countdownNumber').textContent = String(rem); }
           else {
             clearInterval(prepTimer); byId('countdownNumber').classList.add('hidden'); byId('holdIndicator').classList.remove('hidden');
-            byId('countdownStatusBadge').textContent = state.setCommandMode === 'set' ? 'SET' : 'HAZIR';
+            byId('countdownStatusBadge').textContent = state.setCommandMode === 'set' ? 'SET' : 'DİKKAT';
             playCommandVoice(); triggerFlash('setFlashOverlay', 'set-flash-active', 350);
             const delayMs = state.randomEnabled
               ? Math.floor((state.minRandomDelay + Math.random() * Math.max(0, state.maxRandomDelay - state.minRandomDelay)) * 1000)
