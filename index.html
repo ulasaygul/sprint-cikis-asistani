@@ -35,11 +35,10 @@
       gap: 12px;
       box-sizing: border-box;
     }
+    /* Kesin 9:16 goruntu alani */
     #viewportSection {
       width: 100%;
       aspect-ratio: 9 / 16;
-      max-height: 70dvh;
-      min-height: 300px;
       border-radius: 24px;
     }
 
@@ -63,14 +62,13 @@
       gap: 6px;
       z-index: 20;
       transform-origin: top right;
-      transition: transform 0.2s ease, top 0.2s ease, right 0.2s ease, bottom 0.2s ease;
+      transition: transform 0.2s ease, top 0.2s ease, right 0.2s ease;
     }
-    /* Yatayda telefonu +90 cevirdiginde sag ust koseye tam otursun diye */
+    /* Yatayda telefonu +90 cevirdiginde sag ust koseye iceriden tam oturur */
     body.mode-landscape #topRightControls {
-      top: auto;
-      bottom: 12px;
+      top: 12px;
       right: 12px;
-      transform-origin: bottom right;
+      transform-origin: top right;
       transform: rotate(90deg) translateX(100%);
     }
 
@@ -149,7 +147,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.51 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.52 • 01.01</p>
             </div>
           </div>
         </header>
