@@ -84,7 +84,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.64 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.65 • 01.01</p>
             </div>
           </div>
         </header>
@@ -96,7 +96,7 @@
           </div>
           <div class="flex items-center gap-1.5 text-slate-300">
             <span id="cameraDot" class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span>
-            <span id="cameraStateText">Sadece Ses Modu</span>
+            <span id="cameraStateText">Kamera başlatılıyor...</span>
           </div>
         </div>
 
@@ -139,9 +139,9 @@
         <div id="setFlashOverlay" class="pointer-events-none hidden absolute inset-0 bg-amber-400 z-20"></div>
 
         <div id="cameraPlaceholder" class="absolute inset-0 bg-[#151c28]/95 flex flex-col items-center justify-center p-4 text-center z-10">
-          <span id="modeBadge" class="mb-2 px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">Dikey Mod · Sadece Ses</span>
-          <p id="placeholderTitle" class="text-sm font-bold text-white mb-0.5">Kamera Hazır Değil</p>
-          <p id="placeholderDesc" class="text-[11px] text-slate-400 mb-3 max-w-[300px]">Dikey çekim hazır. Yatay çekimde görüntü ters gelirse sağ üstten 180° butonuna basabilirsin.</p>
+          <span id="modeBadge" class="mb-2 px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">Dikey Mod · Otomatik Kamera</span>
+          <p id="placeholderTitle" class="text-sm font-bold text-white mb-0.5">Kamera Başlatılıyor...</p>
+          <p id="placeholderDesc" class="text-[11px] text-slate-400 mb-3 max-w-[300px]">İzin sorulursa kabul et; açılmazsa aşağıdaki butona dokunabilirsin.</p>
           <div class="flex flex-wrap items-center justify-center gap-2">
             <button id="startCameraBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black tracking-wide active:scale-95 transition shadow-lg">Kamerayı Başlat</button>
             <button id="uploadGalleryBtn" type="button" class="px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 text-xs font-black tracking-wide active:scale-95 transition">Galeriden Yükle</button>
@@ -343,7 +343,7 @@
         if (oBtn) oBtn.setAttribute('aria-pressed', String(isLand));
         if (oLbl) oLbl.textContent = isLand ? 'Yatay' : 'Dikey';
         if (fBtn) fBtn.setAttribute('aria-pressed', String(state.flipVideo180));
-        if (badge) badge.textContent = (isLand ? 'Yatay Buton' : 'Dikey Mod') + (state.flipVideo180 ? ' · 180°' : '') + ' · Sadece Ses';
+        if (badge) badge.textContent = (isLand ? 'Yatay Buton' : 'Dikey Mod') + (state.flipVideo180 ? ' · 180°' : '') + ' · Otomatik Kamera';
       }
       function toggleOrientationMode() { state.landscapeMode = !state.landscapeMode; syncOrientationUI(); updatePhaseUI(); resetStep1Tracker(); }
       function toggleFlip180() { state.flipVideo180 = !state.flipVideo180; syncOrientationUI(); }
@@ -819,9 +819,14 @@
         return stream;
       }
 
-      async function startCamera() {
-        ensureAudio();
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showToast('Kamera API kapalı.', 'warning'); return; }
+      async function startCamera(silent = false) {
+        if (!silent) ensureAudio();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          if (byId('placeholderTitle')) byId('placeholderTitle').textContent = 'Kamera Hazır Değil';
+          if (byId('cameraStateText')) byId('cameraStateText').textContent = 'Sadece Ses Modu';
+          if (!silent) showToast('Kamera API kapalı.', 'warning');
+          return;
+        }
         try {
           if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
           mediaStream = await requestMaxFpsStream();
@@ -833,15 +838,18 @@
           byId('cameraDot').className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
           byId('cameraStateText').textContent = 'Kamera: ' + (state.facingMode === 'environment' ? 'Arka' : 'Ön') + (state.actualFps ? ' · ' + state.actualFps + ' FPS' : '');
           syncAnalyzeUI();
-        } catch (e) { showToast('Kamera açılamadı.', 'warning'); }
+        } catch (e) {
+          if (byId('placeholderTitle')) byId('placeholderTitle').textContent = 'Kamera Hazır Değil';
+          if (byId('cameraStateText')) byId('cameraStateText').textContent = 'Kamera izni gerekli';
+          if (!silent) showToast('Kamera açılamadı.', 'warning');
+        }
       }
 
       byId('dismissToastBtn').onclick = () => byId('toastBox').classList.add('hidden');
-      byId('startCameraBtn').onclick = startCamera;
+      byId('startCameraBtn').onclick = () => startCamera(false);
       byId('flipCameraCornerBtn').onclick = () => {
         state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
-        if (mediaStream) startCamera();
-        else showToast(state.facingMode === 'environment' ? 'Kamera: Arka seçildi.' : 'Kamera: Ön seçildi.');
+        startCamera(false);
       };
       byId('flipVideo180Btn').onclick = toggleFlip180;
       byId('orientationOverlayBtn').onclick = toggleOrientationMode;
@@ -896,6 +904,7 @@
       }
 
       syncOrientationUI(); syncAnalyzeUI(); updatePhaseUI();
+      startCamera(true);
     })();
   </script>
 </body>
