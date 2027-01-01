@@ -57,16 +57,15 @@
       left: 12px;
       right: auto;
       bottom: auto;
-      transform-origin: top right;
+      transform-origin: center center;
       transition: transform 0.2s ease, top 0.2s ease, right 0.2s ease, left 0.2s ease, bottom 0.2s ease;
     }
-    /* Yatayda sag uzun kenarin sol ust kosesi */
+    /* Yatayda sag uzun kenarin sol ucunda, biraz icerde */
     body.mode-landscape #flipCameraCornerBtn {
-      top: 12px;
-      right: 12px;
+      top: 28px;
+      right: 28px;
       left: auto;
       bottom: auto;
-      transform-origin: top right;
       transform: rotate(90deg);
     }
 
@@ -83,20 +82,19 @@
       justify-content: flex-end;
       gap: 6px;
       z-index: 20;
-      transform-origin: bottom right;
+      transform-origin: right center;
       transition: transform 0.2s ease, top 0.2s ease, right 0.2s ease, left 0.2s ease, bottom 0.2s ease;
     }
-    /* Yatayda sag uzun kenarin sag ust kosesi */
+    /* Yatayda sag uzun kenarin sag ucunda, ic ve asagi alinmis */
     body.mode-landscape #topRightControls {
       top: auto;
       left: auto;
-      bottom: 12px;
-      right: 12px;
+      bottom: 44px;
+      right: 28px;
       flex-direction: row;
       align-items: center;
       justify-content: flex-end;
       gap: 6px;
-      transform-origin: bottom right;
       transform: rotate(90deg);
     }
 
@@ -175,7 +173,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.57 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.58 • 01.01</p>
             </div>
           </div>
         </header>
