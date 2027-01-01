@@ -93,7 +93,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.81 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.82 • 01.01</p>
             </div>
           </div>
         </header>
@@ -183,7 +183,7 @@
             <span id="recBadgeText">KAYIT</span>
           </div>
           <div class="px-3 py-1 rounded-full bg-black/75 border border-white/15 text-white text-xs font-extrabold tabular-nums">
-            <span id="recordTimeLeft">6.0</span> sn
+            <span id="recordTimeLeft">3.0</span> sn
           </div>
         </div>
 
@@ -206,7 +206,7 @@
           </div>
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[11px] font-bold text-slate-300">Kayıt Süresi</span>
+              <span class="text-[11px] font-bold text-slate-300">Kayıt Süresi (Silah Sonrası)</span>
               <span id="recordVal" class="text-xs font-black text-cyan-400 tabular-nums">3 sn</span>
             </div>
             <input id="recordInput" type="range" min="1" max="8" value="3" step="1" class="w-full" />
@@ -311,7 +311,7 @@
         <div class="flex-1 flex items-center gap-1.5 min-w-0">
           <span id="modalCurrentTime" class="text-[10px] font-bold text-slate-200 tabular-nums w-8 text-right">0.0</span>
           <input id="modalScrubber" type="range" min="0" max="100" value="0" step="0.1" class="w-full scrubber-slider" />
-          <span id="modalTotalTime" class="text-[10px] font-bold text-slate-400 tabular-nums w-8">6.0</span>
+          <span id="modalTotalTime" class="text-[10px] font-bold text-slate-400 tabular-nums w-8">3.0</span>
         </div>
         <div class="flex items-center gap-1">
           <button type="button" data-modal-speed="0.25" class="modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-white/15 bg-white/5 text-slate-300">0.25x</button>
@@ -326,6 +326,7 @@
     (function () {
       const COLORS = { green: '#10b981', yellow: '#f59e0b', red: '#ef4444' };
       const TOL_GREEN = 10, TOL_YELLOW = 20, TARGET_EXT_DEG = 180, TARGET_GROUND_DEG = 45, FREEZE_DURATION_SEC = 2.0;
+      const PRE_SET_LEAD_SEC = 1.5;
 
       const VOICE_PRESETS = {
         soft:  { label: 'Yumuşak', pitch: 0.82, rate: 0.98, volume: 1.0 },
@@ -853,7 +854,7 @@
       }
 
       async function beginRecordingSession(badgeLabel) {
-        if (mediaRecorder && mediaRecorder.state === 'recording') return false;
+        if (mediaRecorder && mediaRecorder.state === 'recording') return true;
         await ensureMicForRecording();
         recorderStream = buildRecorderStream();
         if (!recorderStream || !window.MediaRecorder) return false;
@@ -882,18 +883,33 @@
         byId('startBtn').classList.remove('hidden'); byId('stopBtn').classList.add('hidden'); if (msg) showToast(msg);
       }
 
+      function startPostShotCountdown(postShotMs, recActive, badgeText) {
+        clearInterval(recTimer); clearTimeout(recStopTimer);
+        const start = performance.now();
+        byId('recBadgeText').textContent = badgeText || (recActive ? 'KAYIT' : 'ÇIKIŞ');
+        byId('recordingOverlay').classList.remove('hidden');
+        byId('recordProgressWrap').classList.remove('hidden');
+        recTimer = setInterval(() => {
+          const el = performance.now() - start;
+          byId('recordProgressBar').style.width = Math.min(100, (el / postShotMs) * 100) + '%';
+          byId('recordTimeLeft').textContent = Math.max(0, (postShotMs - el) / 1000).toFixed(1);
+        }, 80);
+        recStopTimer = setTimeout(() => {
+          clearInterval(recTimer);
+          byId('recordingOverlay').classList.add('hidden');
+          byId('recordProgressWrap').classList.add('hidden');
+          if (mediaRecorder && mediaRecorder.state === 'recording') { try { mediaRecorder.stop(); } catch (_) {} }
+          byId('startBtn').classList.remove('hidden'); byId('stopBtn').classList.add('hidden');
+        }, postShotMs);
+      }
+
       async function startShot(alreadyRecording) {
         resetStep1Tracker(); state.shotPerfMs = performance.now(); state.reactionMs = null; state.reactionPart = null;
         if (mediaStream) ensurePose().then(() => startPoseLoop());
         playExitSound(); triggerFlash('flashOverlay', 'flash-active', 250);
-        const rec = alreadyRecording || await beginRecordingSession('KAYIT'), total = state.recordSeconds * 2 * 1000, start = performance.now();
-        byId('recBadgeText').textContent = rec ? 'KAYIT' : 'ÇIKIŞ'; byId('recordingOverlay').classList.remove('hidden'); byId('recordProgressWrap').classList.remove('hidden');
-        recTimer = setInterval(() => { const el = performance.now() - start; byId('recordProgressBar').style.width = Math.min(100, (el / total) * 100) + '%'; byId('recordTimeLeft').textContent = Math.max(0, (total - el) / 1000).toFixed(1); }, 80);
-        recStopTimer = setTimeout(() => {
-          clearInterval(recTimer); byId('recordingOverlay').classList.add('hidden'); byId('recordProgressWrap').classList.add('hidden');
-          if (rec && mediaRecorder && mediaRecorder.state === 'recording') { try { mediaRecorder.stop(); } catch (_) {} }
-          byId('startBtn').classList.remove('hidden'); byId('stopBtn').classList.add('hidden');
-        }, total);
+        const rec = alreadyRecording || await beginRecordingSession('KAYIT');
+        const postShotMs = state.recordSeconds * 1000;
+        startPostShotCountdown(postShotMs, rec, rec ? 'KAYIT' : 'ÇIKIŞ');
       }
 
       function startSeq() {
@@ -901,22 +917,47 @@
         state.lastHoldDurationSec = null; state.shotPerfMs = null; state.trackedHandIdx = null; state.trackedHandName = null; state.baselineHand = null; state.reactionMs = null; state.reactionPart = null;
         if (mediaStream) ensurePose().then(() => startPoseLoop());
         byId('startBtn').classList.add('hidden'); byId('stopBtn').classList.remove('hidden');
-        let preStarted = false; const preRollMs = Math.max(0, (state.prepSeconds - 2) * 1000);
+
+        let preStarted = false;
+        const preRollMs = Math.max(0, (state.prepSeconds - PRE_SET_LEAD_SEC) * 1000);
         if (mediaStream) {
           if (preRollMs === 0) beginRecordingSession('ÖN KAYIT').then((ok) => { preStarted = ok; });
           else preRollTimer = setTimeout(() => { beginRecordingSession('ÖN KAYIT').then((ok) => { preStarted = ok; }); }, preRollMs);
         }
-        let rem = state.prepSeconds; byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem; byId('countdownNumber').textContent = String(rem); byId('countdownNumber').classList.remove('hidden'); byId('holdIndicator').classList.add('hidden'); byId('countdownOverlay').classList.remove('hidden');
+
+        let rem = state.prepSeconds;
+        byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem;
+        byId('countdownNumber').textContent = String(rem);
+        byId('countdownNumber').classList.remove('hidden');
+        byId('holdIndicator').classList.add('hidden');
+        byId('countdownOverlay').classList.remove('hidden');
+
         prepTimer = setInterval(() => {
           rem -= 1;
-          if (rem > 0) { byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem; byId('countdownNumber').textContent = String(rem); }
-          else {
-            clearInterval(prepTimer); byId('countdownNumber').classList.add('hidden'); byId('holdIndicator').classList.remove('hidden');
+          if (rem > 0) {
+            byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem;
+            byId('countdownNumber').textContent = String(rem);
+          } else {
+            clearInterval(prepTimer);
+            byId('countdownNumber').classList.add('hidden');
+            byId('holdIndicator').classList.remove('hidden');
             byId('countdownStatusBadge').textContent = 'HAZIR';
-            playCommandVoice(); triggerFlash('setFlashOverlay', 'set-flash-active', 350);
-            const delayMs = state.randomEnabled ? Math.floor((state.minRandomDelay + Math.random() * Math.max(0, state.maxRandomDelay - state.minRandomDelay)) * 1000) : 500;
+            playCommandVoice();
+            triggerFlash('setFlashOverlay', 'set-flash-active', 350);
+
+            const delayMs = state.randomEnabled
+              ? Math.floor((state.minRandomDelay + Math.random() * Math.max(0, state.maxRandomDelay - state.minRandomDelay)) * 1000)
+              : 500;
             state.lastHoldDurationSec = delayMs / 1000;
-            holdTimer = setTimeout(() => { byId('countdownOverlay').classList.add('hidden'); startShot(preStarted || (mediaRecorder && mediaRecorder.state === 'recording')); }, delayMs);
+
+            const windowTotalMs = delayMs + state.recordSeconds * 1000;
+            const recActive = preStarted || (mediaRecorder && mediaRecorder.state === 'recording');
+            if (recActive) startPostShotCountdown(windowTotalMs, true, 'HAZIR+KAYIT');
+
+            holdTimer = setTimeout(() => {
+              byId('countdownOverlay').classList.add('hidden');
+              startShot(preStarted || (mediaRecorder && mediaRecorder.state === 'recording'));
+            }, delayMs);
           }
         }, 1000);
       }
