@@ -93,7 +93,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.68 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.69 • 01.01</p>
             </div>
           </div>
         </header>
@@ -248,7 +248,7 @@
             <button type="button" data-voice="female" class="voice-opt py-2.5 rounded-xl text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300">Kadın</button>
             <button type="button" data-voice="male" class="voice-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Erkek</button>
           </div>
-          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses: Kadın "Dikkat!" (Cihaz TTS)</p>
+          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses: Kadın "Dikkat!" (TTS + yedek vurgu)</p>
         </div>
 
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
@@ -448,11 +448,31 @@
         boom.connect(boG); boG.connect(clipper); boom.start(now); boom.stop(now + cfg.boomMs + 0.03);
       }
 
+      function playCommandFallbackPulse(isFemale) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const base = isFemale ? 980 : 620;
+        [0, 0.13].forEach((offset, idx) => {
+          const t0 = now + offset;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(idx === 0 ? base : base * 1.18, t0);
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.linearRampToValueAtTime(0.55, t0 + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.09);
+          osc.connect(gain);
+          connectAudioOut(gain);
+          osc.start(t0);
+          osc.stop(t0 + 0.1);
+        });
+      }
+
       function playCommandVoice() {
         ensureAudio();
         const isFemale = state.attentionVoice === 'female';
         const status = byId('voiceStatusText');
-        let spoke = false;
+        let ttsStarted = false;
 
         try {
           if ('speechSynthesis' in window) {
@@ -465,17 +485,22 @@
             u.pitch = isFemale ? 1.28 : 0.78;
             u.rate = 1.08;
             u.volume = 1.0;
+            u.onstart = () => { ttsStarted = true; };
             window.speechSynthesis.cancel();
             window.speechSynthesis.speak(u);
-            spoke = true;
+            setTimeout(() => {
+              if (!ttsStarted && !window.speechSynthesis.speaking) {
+                playCommandFallbackPulse(isFemale);
+                if (status) status.textContent = (isFemale ? 'Kadın' : 'Erkek') + ' "Dikkat!" (TTS sessiz, yedek vurgu)';
+              }
+            }, 180);
+            if (status) status.textContent = (isFemale ? 'Kadın' : 'Erkek') + ' "Dikkat!" (TTS)';
+            return;
           }
-        } catch (_) { spoke = false; }
+        } catch (_) {}
 
-        if (status) {
-          status.textContent = spoke
-            ? (isFemale ? 'Kadın "Dikkat!" okundu' : 'Erkek "Dikkat!" okundu')
-            : 'Cihazda sesli okuma desteklenmiyor';
-        }
+        playCommandFallbackPulse(isFemale);
+        if (status) status.textContent = (isFemale ? 'Kadın' : 'Erkek') + ' "Dikkat!" (yedek vurgu)';
       }
 
       function playExitSound() {
