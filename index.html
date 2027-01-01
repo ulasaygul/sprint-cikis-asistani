@@ -68,7 +68,7 @@
       z-index: 1000; background-color: #000000; flex-direction: column; justify-content: space-between;
     }
     #fullscreenReplayModal.is-open { display: flex !important; pointer-events: auto; }
-    #replayPoseCanvas.manual-active, #livePoseCanvas.heel-pick-active, #replayPoseCanvas.heel-pick-active { pointer-events: auto; cursor: crosshair; }
+    #replayPoseCanvas.manual-active { pointer-events: auto; cursor: crosshair; }
   </style>
 </head>
 <body class="mode-portrait">
@@ -84,7 +84,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.63 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.64 • 01.01</p>
             </div>
           </div>
         </header>
@@ -120,10 +120,6 @@
         </button>
 
         <div id="topRightControls">
-          <button id="heelAnalysisBtn" type="button" aria-pressed="false" title="Topuk ve Zemin Analizi (4 Nokta Zorunlu)"
-            class="px-2.5 py-1 rounded-full bg-amber-950/85 border border-amber-400/70 text-[10px] font-extrabold text-amber-200 hover:bg-amber-900/90 active:scale-95 backdrop-blur-[2px] whitespace-nowrap">
-            Topuk Analizi
-          </button>
           <button id="flipVideo180Btn" type="button" aria-pressed="false" title="Görüntüyü 180° Çevir"
             class="px-2 py-1 rounded-full bg-black/65 border border-white/20 text-[10px] font-extrabold text-slate-100 hover:bg-black/85 active:scale-95 backdrop-blur-[2px] whitespace-nowrap">
             180°
@@ -137,11 +133,6 @@
             <span id="liveAnalyzeDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
             <span id="liveAnalyzeLabel">Analiz: Açık</span>
           </button>
-        </div>
-
-        <div id="heelPromptBanner" class="hidden pointer-events-none absolute bottom-3 left-3 right-3 z-20 rounded-xl bg-amber-950/95 border border-amber-400/80 px-3 py-2 text-[11px] font-extrabold text-amber-100 flex items-center justify-between gap-2 shadow-lg">
-          <span id="heelPromptText">1/4: Sol topuğu işaretle</span>
-          <button id="heelResetBtn" type="button" class="pointer-events-auto px-2 py-0.5 rounded bg-black/50 border border-amber-300/40 text-[10px] text-amber-200">Sıfırla</button>
         </div>
 
         <div id="flashOverlay" class="pointer-events-none hidden absolute inset-0 bg-white z-30"></div>
@@ -270,7 +261,6 @@
           <span id="replaySpeedPill" class="px-3 py-1 rounded-full bg-black/75 border border-white/15 text-emerald-300 text-xs font-extrabold tabular-nums">1x</span>
           <span id="replayHoldPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-amber-400/40 text-amber-300 text-xs font-extrabold tabular-nums">Bekleme: 2.43 sn</span>
           <span id="replayReactionPill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-xs font-extrabold tabular-nums">Reaksiyon: ~0 ms</span>
-          <span id="heelStatusPill" class="hidden px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/70 text-amber-200 text-xs font-extrabold tabular-nums">Topuk: 0/4</span>
         </div>
         <span id="replayFilePill" class="hidden px-3 py-1 rounded-full bg-black/75 border border-cyan-400/40 text-cyan-200 text-[11px] font-bold truncate max-w-full">video.mp4</span>
         <span id="freezePill" class="hidden px-3 py-1 rounded-full bg-black/85 border border-emerald-400/60 text-white text-xs font-black tabular-nums">1. ADIM TRIPLE EXT · 2.0s</span>
@@ -278,7 +268,6 @@
       </div>
 
       <div class="pointer-events-auto flex flex-col items-end gap-1.5">
-        <button id="modalHeelBtn" type="button" aria-pressed="false" class="px-3.5 py-1.5 rounded-full bg-amber-950/90 border border-amber-400 text-amber-200 text-xs font-black whitespace-nowrap">Topuk Analizi</button>
         <button id="modalAnalyzeToggleBtn" type="button" aria-pressed="true" class="px-3.5 py-1.5 rounded-full bg-emerald-950/90 border border-emerald-400 text-emerald-200 text-xs font-black flex items-center gap-1.5 whitespace-nowrap">
           <span id="modalAnalyzeDot" class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
           <span id="modalAnalyzeLabel">Analiz: Açık</span>
@@ -321,15 +310,6 @@
     (function () {
       const COLORS = { green: '#10b981', yellow: '#f59e0b', red: '#ef4444' };
       const TOL_GREEN = 10, TOL_YELLOW = 20, TARGET_EXT_DEG = 180, TARGET_GROUND_DEG = 45, FREEZE_DURATION_SEC = 2.0;
-      const HEEL_LABELS = ['Sol Topuk', 'Sağ Topuk', 'Zemin Sol', 'Zemin Sağ'];
-      const HEEL_LIMIT_RATIO = 2.0; // Baslangic yuksekliginin 2 kati limit
-
-      const trackCanvas = document.createElement('canvas');
-      trackCanvas.width = 240;
-      trackCanvas.height = 135;
-      const trackCtx = trackCanvas.getContext('2d', { willReadFrequently: true });
-      const PATCH_R = 5;
-      const SEARCH_R = 14;
 
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
@@ -339,8 +319,6 @@
         cameraLagMs: 280,
         landscapeMode: false, flipVideo180: false,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
-        heelMode: false, heelPoints: [], heelBasePoints: null, heelBaseDists: null,
-        heelTemplates: [null, null], heelReady: false, lastTrackTime: -1,
         phaseMode: 'auto',
         step1Captured: false, step1PeakScore: -999, step1PeakTime: 0, step1PeakLandmarks: null, step1DropCount: 0,
         seekingToPeak: false, prevReplayTime: 0,
@@ -369,189 +347,6 @@
       }
       function toggleOrientationMode() { state.landscapeMode = !state.landscapeMode; syncOrientationUI(); updatePhaseUI(); resetStep1Tracker(); }
       function toggleFlip180() { state.flipVideo180 = !state.flipVideo180; syncOrientationUI(); }
-
-      function captureGrayFrame(video) {
-        if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
-        const w = trackCanvas.width, h = trackCanvas.height;
-        trackCtx.drawImage(video, 0, 0, w, h);
-        const img = trackCtx.getImageData(0, 0, w, h).data;
-        const gray = new Uint8Array(w * h);
-        for (let i = 0, j = 0; i < img.length; i += 4, j++) gray[j] = (img[i] * 77 + img[i + 1] * 150 + img[i + 2] * 29) >> 8;
-        return gray;
-      }
-
-      function extractPatch(gray, w, h, cx, cy) {
-        const size = PATCH_R * 2 + 1, patch = new Uint8Array(size * size);
-        let k = 0;
-        for (let dy = -PATCH_R; dy <= PATCH_R; dy++) {
-          const y = Math.max(0, Math.min(h - 1, cy + dy));
-          for (let dx = -PATCH_R; dx <= PATCH_R; dx++) patch[k++] = gray[y * w + Math.max(0, Math.min(w - 1, cx + dx))];
-        }
-        return patch;
-      }
-
-      function initHeelTemplates(video) {
-        const gray = captureGrayFrame(video);
-        if (!gray || state.heelPoints.length < 4) return false;
-        const w = trackCanvas.width, h = trackCanvas.height;
-        state.heelBasePoints = state.heelPoints.map((p) => ({ x: p.x, y: p.y }));
-        state.heelBaseDists = [
-          pointToLineDistNorm(state.heelPoints[0], state.heelPoints[2], state.heelPoints[3]),
-          pointToLineDistNorm(state.heelPoints[1], state.heelPoints[2], state.heelPoints[3])
-        ];
-        for (let i = 0; i < 2; i++) {
-          const cx = Math.round(state.heelPoints[i].x * (w - 1)), cy = Math.round(state.heelPoints[i].y * (h - 1));
-          state.heelTemplates[i] = extractPatch(gray, w, h, cx, cy);
-        }
-        state.lastTrackTime = video.currentTime || 0;
-        return true;
-      }
-
-      function trackHeelsStep(video) {
-        if (!state.heelReady || !video || video.readyState < 2 || !state.heelTemplates[0] || !state.heelTemplates[1]) return;
-        const curT = video.currentTime || 0;
-        if (curT < state.lastTrackTime - 0.15 && state.heelBasePoints) {
-          state.heelPoints[0] = { x: state.heelBasePoints[0].x, y: state.heelBasePoints[0].y };
-          state.heelPoints[1] = { x: state.heelBasePoints[1].x, y: state.heelBasePoints[1].y };
-          initHeelTemplates(video); return;
-        }
-        if (Math.abs(curT - state.lastTrackTime) < 0.015) return;
-        state.lastTrackTime = curT;
-
-        const gray = captureGrayFrame(video);
-        if (!gray) return;
-        const w = trackCanvas.width, h = trackCanvas.height, size = PATCH_R * 2 + 1;
-
-        for (let i = 0; i < 2; i++) {
-          const tpl = state.heelTemplates[i];
-          const cx0 = Math.round(state.heelPoints[i].x * (w - 1)), cy0 = Math.round(state.heelPoints[i].y * (h - 1));
-          let bestX = cx0, bestY = cy0, bestSad = 1e12;
-          for (let sy = -SEARCH_R; sy <= SEARCH_R; sy++) {
-            const cy = cy0 + sy; if (cy < PATCH_R || cy >= h - PATCH_R) continue;
-            for (let sx = -SEARCH_R; sx <= SEARCH_R; sx++) {
-              const cx = cx0 + sx; if (cx < PATCH_R || cx >= w - PATCH_R) continue;
-              let sad = 0, k = 0;
-              for (let dy = -PATCH_R; dy <= PATCH_R; dy++) {
-                const row = (cy + dy) * w;
-                for (let dx = -PATCH_R; dx <= PATCH_R; dx++) { const diff = gray[row + cx + dx] - tpl[k++]; sad += diff < 0 ? -diff : diff; }
-              }
-              if (sad < bestSad) { bestSad = sad; bestX = cx; bestY = cy; }
-            }
-          }
-          state.heelPoints[i].x = bestX / (w - 1);
-          state.heelPoints[i].y = bestY / (h - 1);
-          const fresh = extractPatch(gray, w, h, bestX, bestY);
-          for (let k = 0; k < size * size; k++) tpl[k] = (tpl[k] * 3 + fresh[k]) >> 2;
-        }
-      }
-
-      function syncHeelUI() {
-        const count = state.heelPoints.length, active = state.heelMode;
-        const hBtn = byId('heelAnalysisBtn'), mBtn = byId('modalHeelBtn'), banner = byId('heelPromptBanner'), promptTxt = byId('heelPromptText'), statusPill = byId('heelStatusPill');
-        if (hBtn) {
-          hBtn.setAttribute('aria-pressed', String(active || state.heelReady));
-          hBtn.className = 'px-2.5 py-1 rounded-full text-[10px] font-extrabold backdrop-blur-[2px] whitespace-nowrap ' +
-            (active ? 'bg-amber-400 text-slate-950 border border-amber-200' : state.heelReady ? 'bg-emerald-950/90 border border-emerald-400 text-emerald-200' : 'bg-amber-950/85 border border-amber-400/70 text-amber-200 hover:bg-amber-900/90');
-          hBtn.textContent = state.heelReady ? 'Topuk: 2x Limit' : (active ? 'Topuk ' + count + '/4' : 'Topuk Analizi');
-        }
-        if (mBtn) {
-          mBtn.setAttribute('aria-pressed', String(active || state.heelReady));
-          mBtn.textContent = state.heelReady ? 'Topuk: 2x Limit' : (active ? 'Topuk ' + count + '/4' : 'Topuk Analizi');
-        }
-        if (banner && promptTxt) {
-          if (active && count < 4) { promptTxt.textContent = (count + 1) + '/4 Zorunlu: ' + HEEL_LABELS[count] + ' işaretle'; banner.classList.remove('hidden'); }
-          else banner.classList.add('hidden');
-        }
-        if (statusPill) {
-          if (active || state.heelReady) { statusPill.textContent = state.heelReady ? 'Topuk Takip: Limit 2.0x' : 'Topuk: ' + count + '/4 (' + HEEL_LABELS[count] + ')'; statusPill.classList.remove('hidden'); }
-          else statusPill.classList.add('hidden');
-        }
-        if (byId('livePoseCanvas')) byId('livePoseCanvas').classList.toggle('heel-pick-active', active);
-        if (byId('replayPoseCanvas')) byId('replayPoseCanvas').classList.toggle('heel-pick-active', active);
-      }
-
-      function startHeelAnalysis() {
-        state.manualMode = false; state.manualPoints = [];
-        byId('replayPoseCanvas').classList.remove('manual-active'); byId('manualHintPill').classList.add('hidden');
-        state.heelMode = true; state.heelPoints = []; state.heelBasePoints = null; state.heelBaseDists = null; state.heelTemplates = [null, null]; state.heelReady = false;
-        syncHeelUI(); startPoseLoop();
-        showToast('Topuk Analizi: Sol topuk, Sağ topuk, Zemin Sol ve Zemin Sağ noktalarını sırayla işaretle (limit: başlangıcın 2.0x katı).');
-      }
-
-      function resetHeelAnalysis() {
-        state.heelPoints = []; state.heelBasePoints = null; state.heelBaseDists = null; state.heelTemplates = [null, null]; state.heelReady = false; state.heelMode = true;
-        syncHeelUI();
-      }
-
-      function pointToLineDistNorm(pt, a, b) {
-        const dx = b.x - a.x, dy = b.y - a.y, lenSq = dx * dx + dy * dy;
-        if (lenSq < 1e-8) return Math.abs(pt.y - a.y);
-        const t = Math.max(0, Math.min(1, ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / lenSq));
-        return Math.hypot(pt.x - (a.x + t * dx), pt.y - (a.y + t * dy));
-      }
-
-      function projectPointToLine(pt, a, b) {
-        const dx = b.x - a.x, dy = b.y - a.y, lenSq = dx * dx + dy * dy;
-        if (lenSq < 1e-8) return { x: pt.x, y: a.y };
-        const t = Math.max(0, Math.min(1, ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / lenSq));
-        return { x: a.x + t * dx, y: a.y + t * dy };
-      }
-
-      function drawHeelOverlay(canvas, video) {
-        if (!canvas || !video || !state.heelPoints.length) return;
-        syncCanvasToVideo(canvas, video);
-        const ctx = canvas.getContext('2d'), r = getVideoRenderRect(canvas, video), px = (p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h });
-        const pts = state.heelPoints.map(px);
-
-        if (pts.length >= 4) {
-          ctx.save();
-          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
-          ctx.beginPath(); ctx.moveTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y); ctx.stroke();
-          ctx.setLineDash([]);
-
-          const dLeft = pointToLineDistNorm(state.heelPoints[0], state.heelPoints[2], state.heelPoints[3]);
-          const dRight = pointToLineDistNorm(state.heelPoints[1], state.heelPoints[2], state.heelPoints[3]);
-          const baseL = Math.max(0.002, state.heelBaseDists ? state.heelBaseDists[0] : dLeft);
-          const baseR = Math.max(0.002, state.heelBaseDists ? state.heelBaseDists[1] : dRight);
-          const ratioL = dLeft / baseL;
-          const ratioR = dRight / baseR;
-          const leftCol = ratioL >= HEEL_LIMIT_RATIO ? COLORS.red : COLORS.green;
-          const rightCol = ratioR >= HEEL_LIMIT_RATIO ? COLORS.red : COLORS.green;
-
-          const pL = px(projectPointToLine(state.heelPoints[0], state.heelPoints[2], state.heelPoints[3]));
-          const pR = px(projectPointToLine(state.heelPoints[1], state.heelPoints[2], state.heelPoints[3]));
-
-          ctx.strokeStyle = leftCol; ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pL.x, pL.y); ctx.stroke();
-          ctx.strokeStyle = rightCol; ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.moveTo(pts[1].x, pts[1].y); ctx.lineTo(pR.x, pR.y); ctx.stroke();
-
-          drawAngleTag(ctx, canvas, pts[0].x, pts[0].y, 'SOL ' + ratioL.toFixed(2) + 'x' + (ratioL >= HEEL_LIMIT_RATIO ? ' LIMIT!' : ''), leftCol);
-          drawAngleTag(ctx, canvas, pts[1].x, pts[1].y, 'SAĞ ' + ratioR.toFixed(2) + 'x' + (ratioR >= HEEL_LIMIT_RATIO ? ' LIMIT!' : ''), rightCol);
-          ctx.restore();
-        }
-
-        pts.forEach((p, idx) => {
-          const col = idx < 2 ? COLORS.yellow : '#38bdf8';
-          drawJointDot(ctx, p.x, p.y, col, 8);
-          if (idx >= 2 || pts.length < 4) drawAngleTag(ctx, canvas, p.x, p.y, (idx + 1) + '.' + HEEL_LABELS[idx], col);
-        });
-      }
-
-      function handleCanvasPick(canvas, video, e) {
-        if (!state.heelMode) return false;
-        const rect = canvas.getBoundingClientRect(), dpr = canvas.width / Math.max(1, rect.width), vr = getVideoRenderRect(canvas, video);
-        const nx = Math.max(0, Math.min(1, ((e.clientX - rect.left) * dpr - vr.x) / Math.max(1, vr.w)));
-        const ny = Math.max(0, Math.min(1, ((e.clientY - rect.top) * dpr - vr.y) / Math.max(1, vr.h)));
-        state.heelPoints.push({ x: nx, y: ny });
-        if (state.heelPoints.length >= 4) {
-          state.heelMode = false;
-          state.heelReady = initHeelTemplates(video);
-          showToast(state.heelReady ? '4/4 tamamlandı: 2.0x limit ile topuk takibi aktif!' : '4/4 tamamlandı (video karesi bekleniyor).');
-        }
-        syncHeelUI(); drawHeelOverlay(canvas, video); startPoseLoop();
-        return true;
-      }
 
       function toSceneLandmarks(lm) { return lm; }
 
@@ -745,7 +540,7 @@
         clearTimeout(freezeTimer); freezeTimer = null;
         state.freezeActive = false; state.freezeLabel = ''; state.freezeUntilMs = 0; state.freezeLandmarks = null; state.seekingToPeak = false;
         const pill = byId('freezePill'); if (pill) pill.classList.add('hidden');
-        const c = byId('replayPoseCanvas'); if (c && !state.manualMode && !state.heelMode && !state.heelReady) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+        const c = byId('replayPoseCanvas'); if (c && !state.manualMode) c.getContext('2d').clearRect(0, 0, c.width, c.height);
       }
 
       function triggerFreeze(label, peakTime, payload) {
@@ -754,7 +549,7 @@
         state.freezeActive = true; state.freezeLabel = label; state.freezeUntilMs = performance.now() + FREEZE_DURATION_SEC * 1000; state.freezeLandmarks = payload || lastLandmarks;
         vid.pause();
         const pill = byId('freezePill'); if (pill) { pill.textContent = label + ' · ' + FREEZE_DURATION_SEC.toFixed(1) + 's'; pill.classList.remove('hidden'); }
-        const drawNow = () => { const canvas = byId('replayPoseCanvas'); if (state.freezeLandmarks) drawStep1Overlay(canvas, vid, state.freezeLandmarks); drawHeelOverlay(canvas, vid); };
+        const drawNow = () => { const canvas = byId('replayPoseCanvas'); if (state.freezeLandmarks) drawStep1Overlay(canvas, vid, state.freezeLandmarks); };
         if (typeof peakTime === 'number' && !isNaN(peakTime) && Math.abs((vid.currentTime || 0) - peakTime) > 0.015) {
           state.seekingToPeak = true;
           const onSeeked = () => { vid.removeEventListener('seeked', onSeeked); state.seekingToPeak = false; state.prevReplayTime = vid.currentTime; drawNow(); };
@@ -890,13 +685,11 @@
         const tick = (nowMs) => {
           const modalOpen = byId('fullscreenReplayModal').classList.contains('is-open');
           const needSilentReaction = !modalOpen && mediaStream && state.shotPerfMs !== null && state.reactionMs === null;
-          const needHeelDraw = state.heelMode || state.heelReady;
-          if (!state.poseOverlayEnabled && !needSilentReaction && !needHeelDraw) { rafId = null; return; }
+          if (!state.poseOverlayEnabled && !needSilentReaction) { rafId = null; return; }
           const canvas = byId(modalOpen ? 'replayPoseCanvas' : 'livePoseCanvas'), vid = byId(modalOpen ? 'replayVideo' : 'liveVideo');
           if (modalOpen && state.freezeActive) {
             const pill = byId('freezePill'); if (pill) pill.textContent = state.freezeLabel + ' · ' + Math.max(0, (state.freezeUntilMs - nowMs) / 1000).toFixed(1) + 's';
             if (canvas && vid && state.freezeLandmarks) drawStep1Overlay(canvas, vid, state.freezeLandmarks);
-            if (canvas && vid) drawHeelOverlay(canvas, vid);
             rafId = requestAnimationFrame(tick); return;
           }
           if (modalOpen && state.manualMode) { drawManualPoints(canvas, vid); rafId = requestAnimationFrame(tick); return; }
@@ -904,11 +697,7 @@
             const t = vid.currentTime || 0;
             if (Math.abs(t - lastSentTime) > 0.005 || (nowMs - lastSendMs) >= (modalOpen ? 45 : 55)) { lastSentTime = t; lastSendMs = nowMs; poseBusy = true; poseInstance.send({ image: vid }).catch(() => { poseBusy = false; }); }
           }
-          if (canvas) {
-            canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-            if (vid && state.heelReady) trackHeelsStep(vid);
-            if (vid && (state.heelMode || state.heelReady)) drawHeelOverlay(canvas, vid);
-          }
+          if (canvas && !state.manualMode) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
           rafId = requestAnimationFrame(tick);
         };
         rafId = requestAnimationFrame(tick);
@@ -928,7 +717,7 @@
           byId('modalAnalyzeDot').className = on ? 'w-2 h-2 rounded-full bg-emerald-400 inline-block' : 'w-2 h-2 rounded-full bg-amber-400 inline-block';
           byId('modalAnalyzeLabel').textContent = on ? 'Analiz: Açık' : 'Analiz: Kapalı';
         }
-        if (!on) { clearFreeze(); stopPoseLoop(); state.manualMode = false; byId('replayPoseCanvas').classList.remove('manual-active'); byId('manualHintPill').classList.add('hidden'); if (state.heelMode || state.heelReady) startPoseLoop(); }
+        if (!on) { clearFreeze(); stopPoseLoop(); state.manualMode = false; byId('replayPoseCanvas').classList.remove('manual-active'); byId('manualHintPill').classList.add('hidden'); }
         else ensurePose().then(() => startPoseLoop());
       }
 
@@ -943,11 +732,11 @@
         if (!fileName && state.lastHoldDurationSec !== null) { holdPill.textContent = 'Bekleme: ' + state.lastHoldDurationSec.toFixed(2) + ' sn'; holdPill.classList.remove('hidden'); } else holdPill.classList.add('hidden');
         if (fileName) byId('replayReactionPill').classList.add('hidden'); else updateReactionPill();
         if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x';
-        syncHeelUI(); syncAnalyzeUI(); modal.classList.add('is-open');
+        syncAnalyzeUI(); modal.classList.add('is-open');
         vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
       }
 
-      function closeModal() { clearFreeze(); stopPoseLoop(); byId('fullscreenReplayModal').classList.remove('is-open'); byId('replayVideo').pause(); if ((mediaStream && state.poseOverlayEnabled) || state.heelMode || state.heelReady) ensurePose().then(() => startPoseLoop()); }
+      function closeModal() { clearFreeze(); stopPoseLoop(); byId('fullscreenReplayModal').classList.remove('is-open'); byId('replayVideo').pause(); if (mediaStream && state.poseOverlayEnabled) ensurePose().then(() => startPoseLoop()); }
 
       function buildRecorderStream() {
         const tracks = [];
@@ -1056,10 +845,6 @@
       };
       byId('flipVideo180Btn').onclick = toggleFlip180;
       byId('orientationOverlayBtn').onclick = toggleOrientationMode;
-      byId('heelAnalysisBtn').onclick = startHeelAnalysis;
-      byId('modalHeelBtn').onclick = startHeelAnalysis;
-      byId('heelResetBtn').onclick = resetHeelAnalysis;
-      byId('livePoseCanvas').onclick = (e) => { handleCanvasPick(byId('livePoseCanvas'), byId('liveVideo'), e); };
 
       const pickGallery = () => { ensureAudio(); byId('galleryVideoInput').value = ''; byId('galleryVideoInput').click(); };
       byId('uploadGalleryBtn').onclick = pickGallery; byId('uploadGalleryToolbarBtn').onclick = pickGallery;
@@ -1080,12 +865,10 @@
 
       const toggleAnalyze = () => { state.poseOverlayEnabled = !state.poseOverlayEnabled; syncAnalyzeUI(); };
       byId('liveAnalyzeToggleBtn').onclick = toggleAnalyze; byId('modalAnalyzeToggleBtn').onclick = toggleAnalyze;
-      byId('modalManualBtn').onclick = () => { clearFreeze(); state.heelMode = false; syncHeelUI(); state.manualMode = !state.manualMode; state.manualPoints = []; byId('replayPoseCanvas').classList.toggle('manual-active', state.manualMode); byId('manualHintPill').classList.toggle('hidden', !state.manualMode); };
+      byId('modalManualBtn').onclick = () => { clearFreeze(); state.manualMode = !state.manualMode; state.manualPoints = []; byId('replayPoseCanvas').classList.toggle('manual-active', state.manualMode); byId('manualHintPill').classList.toggle('hidden', !state.manualMode); };
       byId('replayPoseCanvas').onclick = (e) => {
-        const c = byId('replayPoseCanvas'), v = byId('replayVideo');
-        if (handleCanvasPick(c, v, e)) return;
         if (!state.manualMode) return;
-        const rect = c.getBoundingClientRect(), dpr = c.width / Math.max(1, rect.width);
+        const c = byId('replayPoseCanvas'), v = byId('replayVideo'), rect = c.getBoundingClientRect(), dpr = c.width / Math.max(1, rect.width);
         const vr = getVideoRenderRect(c, v), nx = Math.max(0, Math.min(1, ((e.clientX - rect.left) * dpr - vr.x) / Math.max(1, vr.w))), ny = Math.max(0, Math.min(1, ((e.clientY - rect.top) * dpr - vr.y) / Math.max(1, vr.h)));
         if (state.manualPoints.length >= 3) state.manualPoints = []; state.manualPoints.push({ x: nx, y: ny });
       };
@@ -1112,7 +895,7 @@
         byId('modalScrubber').oninput = (e) => { clearFreeze(); if (rv.duration > 0) rv.currentTime = (Number(e.target.value) / 100) * rv.duration; };
       }
 
-      syncOrientationUI(); syncHeelUI(); syncAnalyzeUI(); updatePhaseUI();
+      syncOrientationUI(); syncAnalyzeUI(); updatePhaseUI();
     })();
   </script>
 </body>
