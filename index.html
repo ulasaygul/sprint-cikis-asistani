@@ -93,7 +93,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.72 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.73 • 01.01</p>
             </div>
           </div>
         </header>
@@ -248,7 +248,7 @@
             <button type="button" data-cmd="ready" class="cmd-opt py-2.5 rounded-xl text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300">Hazır</button>
             <button type="button" data-cmd="set" class="cmd-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Set</button>
           </div>
-          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Komut: Hazır</p>
+          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Komut: Hazır · Web Audio</p>
         </div>
 
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
@@ -328,7 +328,7 @@
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
         gunVariant: 'pistol1',
-        commandMode: 'ready', // 'ready' -> "Hazır", 'set' -> "Set"
+        commandMode: 'ready',
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         cameraLagMs: 280,
@@ -448,58 +448,24 @@
         boom.connect(boG); boG.connect(clipper); boom.start(now); boom.stop(now + cfg.boomMs + 0.03);
       }
 
-      // Tek sesli temiz ton yedeği (TTS yoksa veya sessiz kalırsa)
-      function playSingleToneFallback(isSet) {
+      function playCommandVoice() {
+        ensureAudio();
         if (!audioCtx) return;
+        const isSet = state.commandMode === 'set';
         const now = audioCtx.currentTime;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(isSet ? 1120 : 880, now);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(isSet ? 1180 : 840, now);
         gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.55, now + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + (isSet ? 0.16 : 0.22));
+        gain.gain.linearRampToValueAtTime(0.65, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + (isSet ? 0.14 : 0.2));
         osc.connect(gain);
         connectAudioOut(gain);
         osc.start(now);
-        osc.stop(now + (isSet ? 0.18 : 0.24));
-      }
-
-      function playCommandVoice() {
-        ensureAudio();
-        const isSet = state.commandMode === 'set';
-        const word = isSet ? 'Set' : 'Hazır';
+        osc.stop(now + (isSet ? 0.16 : 0.22));
         const status = byId('voiceStatusText');
-        let spoke = false;
-
-        try {
-          if ('speechSynthesis' in window) {
-            const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-            const trVoice = voices.find((v) => /tr/i.test(v.lang || '')) || null;
-            if (trVoice) {
-              const u = new SpeechSynthesisUtterance(word);
-              u.voice = trVoice;
-              u.lang = 'tr-TR';
-              u.pitch = isSet ? 1.12 : 1.0;
-              u.rate = isSet ? 1.18 : 1.05;
-              u.volume = 1.0;
-              u.onstart = () => { spoke = true; };
-              window.speechSynthesis.cancel();
-              window.speechSynthesis.speak(u);
-              if (status) status.textContent = 'Komut: ' + word + ' (TTS)';
-              setTimeout(() => {
-                if (!spoke && !window.speechSynthesis.speaking) {
-                  playSingleToneFallback(isSet);
-                  if (status) status.textContent = 'Komut: ' + word + ' (Ton)';
-                }
-              }, 220);
-              return;
-            }
-          }
-        } catch (_) {}
-
-        playSingleToneFallback(isSet);
-        if (status) status.textContent = 'Komut: ' + word + ' (Ton)';
+        if (status) status.textContent = 'Komut: ' + (isSet ? 'Set' : 'Hazır') + ' · Web Audio';
       }
 
       function playExitSound() {
