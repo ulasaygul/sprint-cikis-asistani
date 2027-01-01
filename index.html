@@ -42,6 +42,15 @@
       border-radius: 24px;
     }
 
+    #liveVideo, #replayVideo {
+      transition: transform 0.18s ease;
+      transform-origin: center center;
+    }
+    body.video-flip-180 #liveVideo,
+    body.video-flip-180 #replayVideo {
+      transform: rotate(180deg);
+    }
+
     /* Kamera degistirme ikonu */
     #flipCameraCornerBtn {
       top: 12px;
@@ -49,10 +58,10 @@
       transition: transform 0.2s ease;
     }
     body.mode-landscape #flipCameraCornerBtn {
-      transform: rotate(90deg);
+      transform: rotate(-90deg);
     }
 
-    /* Sag ust buton grubu: Dikeyde sag ustte yan yana */
+    /* Sag ust buton grubu */
     #topRightControls {
       position: absolute;
       top: 12px;
@@ -64,12 +73,11 @@
       transform-origin: top right;
       transition: transform 0.2s ease, top 0.2s ease, right 0.2s ease;
     }
-    /* Yatayda telefonu +90 cevirdiginde sag ust koseye iceriden tam oturur */
     body.mode-landscape #topRightControls {
       top: 12px;
       right: 12px;
       transform-origin: top right;
-      transform: rotate(90deg) translateX(100%);
+      transform: rotate(-90deg) translateX(-100%);
     }
 
     @keyframes startFlash { 0% { opacity: 0.96; } 100% { opacity: 0; } }
@@ -147,7 +155,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.52 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.53 • 01.01</p>
             </div>
           </div>
         </header>
@@ -189,6 +197,16 @@
 
         <div id="topRightControls">
           <button
+            id="flipVideo180Btn"
+            type="button"
+            aria-pressed="false"
+            title="Görüntüyü 180° Çevir"
+            class="px-2 py-1 rounded-full bg-black/65 border border-white/20 text-[10px] font-extrabold text-slate-100 hover:bg-black/85 active:scale-95 backdrop-blur-[2px] whitespace-nowrap"
+          >
+            180°
+          </button>
+
+          <button
             id="orientationOverlayBtn"
             type="button"
             aria-pressed="false"
@@ -217,7 +235,7 @@
           </span>
           <p id="placeholderTitle" class="text-sm font-bold text-white mb-0.5">Kamera Hazır Değil</p>
           <p id="placeholderDesc" class="text-[11px] text-slate-400 mb-3 max-w-[300px]">
-            Dikey çekim hazır. Yatay çekim için telefonu +90° çevirebilir veya sağ üstten butonları yatay alabilirsin.
+            Dikey çekim hazır. Yatay çekimde görüntü ters gelirse sağ üstten 180° butonuna basabilirsin.
           </p>
           <div class="flex flex-wrap items-center justify-center gap-2">
             <button id="startCameraBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black tracking-wide active:scale-95 transition shadow-lg">
@@ -406,6 +424,7 @@
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         cameraLagMs: 280,
         landscapeMode: false,
+        flipVideo180: false,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
         phaseMode: 'auto',
         step1Captured: false, step1PeakScore: -999, step1PeakTime: 0, step1PeakLandmarks: null, step1DropCount: 0,
@@ -426,14 +445,17 @@
         const isLand = state.landscapeMode;
         document.body.classList.toggle('mode-landscape', isLand);
         document.body.classList.toggle('mode-portrait', !isLand);
+        document.body.classList.toggle('video-flip-180', state.flipVideo180);
 
         const oBtn = byId('orientationOverlayBtn');
         const oLbl = byId('overlayModeLabel');
+        const fBtn = byId('flipVideo180Btn');
         const badge = byId('modeBadge');
 
         if (oBtn) oBtn.setAttribute('aria-pressed', String(isLand));
         if (oLbl) oLbl.textContent = isLand ? 'Yatay' : 'Dikey';
-        if (badge) badge.textContent = (isLand ? 'Yatay Buton' : 'Dikey Mod') + ' · Sadece Ses';
+        if (fBtn) fBtn.setAttribute('aria-pressed', String(state.flipVideo180));
+        if (badge) badge.textContent = (isLand ? 'Yatay Buton' : 'Dikey Mod') + (state.flipVideo180 ? ' · 180°' : '') + ' · Sadece Ses';
       }
 
       function toggleOrientationMode() {
@@ -441,6 +463,11 @@
         syncOrientationUI();
         updatePhaseUI();
         resetStep1Tracker();
+      }
+
+      function toggleFlip180() {
+        state.flipVideo180 = !state.flipVideo180;
+        syncOrientationUI();
       }
 
       function toSceneLandmarks(lm) { return lm; }
@@ -923,6 +950,7 @@
         if (mediaStream) startCamera();
         else showToast(state.facingMode === 'environment' ? 'Kamera: Arka seçildi.' : 'Kamera: Ön seçildi.');
       };
+      byId('flipVideo180Btn').onclick = toggleFlip180;
       byId('orientationOverlayBtn').onclick = toggleOrientationMode;
 
       const pickGallery = () => { ensureAudio(); byId('galleryVideoInput').value = ''; byId('galleryVideoInput').click(); };
