@@ -93,7 +93,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.76 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.77 • 01.01</p>
             </div>
           </div>
         </header>
@@ -242,7 +242,7 @@
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-slate-200">Dikkat Komutu (Hazır)</span>
-            <button id="testSetSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-300">TTS Test</button>
+            <button id="testSetSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-300">Ses Test</button>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" data-setmode="female" class="setmode-opt py-2.5 rounded-xl text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300">Kadın</button>
@@ -253,13 +253,13 @@
 
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-slate-200">Çıkış Sesi</span>
+            <span class="text-xs font-bold text-slate-200">Silah Sesi</span>
             <button id="testSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-[11px] font-bold text-emerald-300">Sesi Test Et</button>
           </div>
           <div class="grid grid-cols-3 gap-1.5">
-            <button type="button" data-sound="gunshot" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300">Silah</button>
-            <button type="button" data-sound="whistle" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Düdük</button>
-            <button type="button" data-sound="beep" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Bip</button>
+            <button type="button" data-sound="gunshot_dry" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Sade</button>
+            <button type="button" data-sound="gunshot_mid" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300">Orta</button>
+            <button type="button" data-sound="gunshot_echo" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Yankılı</button>
           </div>
         </div>
       </section>
@@ -328,7 +328,7 @@
 
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
-        soundType: 'gunshot', setCommandMode: 'female',
+        soundType: 'gunshot_mid', setCommandMode: 'female',
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         cameraLagMs: 280,
@@ -343,7 +343,7 @@
       };
 
       const byId = (id) => document.getElementById(id);
-      let audioCtx = null, reverbBuffer = null, audioDest = null, masterBus = null, mediaStream = null, micStream = null, recorderStream = null;
+      let audioCtx = null, reverbBuffer = null, echoBuffer = null, audioDest = null, masterBus = null, mediaStream = null, micStream = null, recorderStream = null;
       let mediaRecorder = null, recordedChunks = [], currentClipBlob = null, currentClipMime = 'video/webm', currentClipUrl = null;
       let preRollTimer = null, prepTimer = null, holdTimer = null, recTimer = null, recStopTimer = null, freezeTimer = null, ttsTimer = null;
       let poseInstance = null, poseLoading = false, poseBusy = false, rafId = null;
@@ -405,68 +405,137 @@
         for (let i = 0; i < samples; i++) { const x = (i * 2) / samples - 1; curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x)); }
         return curve;
       }
-      function getReverbBuffer(ctx) {
-        if (reverbBuffer) return reverbBuffer;
-        const len = Math.floor(ctx.sampleRate * 0.42), buf = ctx.createBuffer(2, len, ctx.sampleRate);
-        for (let ch = 0; ch < 2; ch++) { const data = buf.getChannelData(ch); for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4.0); }
-        return (reverbBuffer = buf);
+      function getReverbBuffer(ctx, sec = 0.42, decay = 4.0) {
+        if (sec === 0.42 && reverbBuffer) return reverbBuffer;
+        if (sec > 0.8 && echoBuffer) return echoBuffer;
+        const len = Math.floor(ctx.sampleRate * sec), buf = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = buf.getChannelData(ch);
+          for (let i = 0; i < len; i++) {
+            const tap = (i % Math.floor(ctx.sampleRate * 0.085) < 120) ? 0.45 : 0;
+            data[i] = ((Math.random() * 2 - 1) + tap * (Math.random() * 2 - 1)) * Math.pow(1 - i / len, decay);
+          }
+        }
+        if (sec === 0.42) reverbBuffer = buf;
+        if (sec > 0.8) echoBuffer = buf;
+        return buf;
       }
 
-      function playGunshot() {
+      function playGunshotVariant(variant) {
         ensureAudio(); if (!audioCtx) return;
         const now = audioCtx.currentTime;
-        const clipper = audioCtx.createWaveShaper(); clipper.curve = makeSoftClipCurve(36); clipper.oversample = '2x';
-        const master = audioCtx.createGain(); master.gain.setValueAtTime(1.25, now);
+        const isDry = variant === 'gunshot_dry';
+        const isEcho = variant === 'gunshot_echo';
+
+        const clipper = audioCtx.createWaveShaper();
+        clipper.curve = makeSoftClipCurve(isEcho ? 48 : (isDry ? 24 : 36));
+        clipper.oversample = '2x';
+        const master = audioCtx.createGain();
+        master.gain.setValueAtTime(isDry ? 1.15 : (isEcho ? 1.4 : 1.25), now);
         clipper.connect(master); connectAudioOut(master);
-        const conv = audioCtx.createConvolver(); conv.buffer = getReverbBuffer(audioCtx);
-        const wet = audioCtx.createGain(); wet.gain.setValueAtTime(0.18, now); conv.connect(wet); wet.connect(clipper);
-        const crackLen = Math.max(1, Math.floor(audioCtx.sampleRate * 0.02)), crackBuf = audioCtx.createBuffer(1, crackLen, audioCtx.sampleRate), crackData = crackBuf.getChannelData(0);
-        for (let i = 0; i < crackLen; i++) crackData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / crackLen, 1.8);
-        const crack = audioCtx.createBufferSource(); crack.buffer = crackBuf;
-        const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.setValueAtTime(1850, now);
-        const cg = audioCtx.createGain(); cg.gain.setValueAtTime(1.85, now); cg.gain.exponentialRampToValueAtTime(0.01, now + 0.02);
-        crack.connect(hp); hp.connect(cg); cg.connect(clipper); crack.start(now);
-        const blastLen = Math.floor(audioCtx.sampleRate * 0.19), blastBuf = audioCtx.createBuffer(1, blastLen, audioCtx.sampleRate), blastData = blastBuf.getChannelData(0);
-        for (let i = 0; i < blastLen; i++) blastData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / blastLen, 2.3);
-        const blast = audioCtx.createBufferSource(); blast.buffer = blastBuf;
-        const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(680, now); bp.Q.setValueAtTime(0.75, now);
-        const bg = audioCtx.createGain(); bg.gain.setValueAtTime(1.75, now); bg.gain.exponentialRampToValueAtTime(0.005, now + 0.19);
-        blast.connect(bp); bp.connect(bg); bp.connect(clipper); bp.connect(conv); blast.start(now);
-        const boom = audioCtx.createOscillator(); boom.type = 'triangle'; boom.frequency.setValueAtTime(215, now); boom.frequency.exponentialRampToValueAtTime(30, now + 0.15);
-        const boG = audioCtx.createGain(); boG.gain.setValueAtTime(1.8, now); boG.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-        boom.connect(boG); boG.connect(clipper); boom.start(now); boom.stop(now + 0.18);
+
+        if (!isDry) {
+          const conv = audioCtx.createConvolver();
+          conv.buffer = getReverbBuffer(audioCtx, isEcho ? 1.15 : 0.42, isEcho ? 2.1 : 4.0);
+          const wet = audioCtx.createGain();
+          wet.gain.setValueAtTime(isEcho ? 0.52 : 0.18, now);
+          conv.connect(wet); wet.connect(clipper);
+
+          const crackLen = Math.max(1, Math.floor(audioCtx.sampleRate * (isEcho ? 0.032 : 0.02)));
+          const crackBuf = audioCtx.createBuffer(1, crackLen, audioCtx.sampleRate), crackData = crackBuf.getChannelData(0);
+          for (let i = 0; i < crackLen; i++) crackData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / crackLen, 1.8);
+          const crack = audioCtx.createBufferSource(); crack.buffer = crackBuf;
+          const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.setValueAtTime(isEcho ? 1500 : 1850, now);
+          const cg = audioCtx.createGain(); cg.gain.setValueAtTime(isEcho ? 2.1 : 1.85, now); cg.gain.exponentialRampToValueAtTime(0.01, now + (isEcho ? 0.032 : 0.02));
+          crack.connect(hp); hp.connect(cg); cg.connect(clipper); crack.start(now);
+
+          const blastLen = Math.floor(audioCtx.sampleRate * (isEcho ? 0.34 : 0.19));
+          const blastBuf = audioCtx.createBuffer(1, blastLen, audioCtx.sampleRate), blastData = blastBuf.getChannelData(0);
+          for (let i = 0; i < blastLen; i++) blastData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / blastLen, isEcho ? 1.7 : 2.3);
+          const blast = audioCtx.createBufferSource(); blast.buffer = blastBuf;
+          const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(isEcho ? 460 : 680, now); bp.Q.setValueAtTime(0.75, now);
+          const bg = audioCtx.createGain(); bg.gain.setValueAtTime(1.85, now); bg.gain.exponentialRampToValueAtTime(0.005, now + (isEcho ? 0.34 : 0.19));
+          blast.connect(bp); bp.connect(bg); bp.connect(clipper); bp.connect(conv); blast.start(now);
+
+          const boom = audioCtx.createOscillator(); boom.type = 'triangle';
+          boom.frequency.setValueAtTime(isEcho ? 165 : 215, now); boom.frequency.exponentialRampToValueAtTime(26, now + (isEcho ? 0.26 : 0.15));
+          const boG = audioCtx.createGain(); boG.gain.setValueAtTime(isEcho ? 2.1 : 1.8, now); boG.gain.exponentialRampToValueAtTime(0.001, now + (isEcho ? 0.28 : 0.17));
+          boom.connect(boG); boG.connect(clipper); boom.start(now); boom.stop(now + (isEcho ? 0.29 : 0.18));
+        } else {
+          // Sade: kuru, kısa ve kuyruksuz atış
+          const dryLen = Math.floor(audioCtx.sampleRate * 0.085);
+          const dryBuf = audioCtx.createBuffer(1, dryLen, audioCtx.sampleRate), dryData = dryBuf.getChannelData(0);
+          for (let i = 0; i < dryLen; i++) dryData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / dryLen, 4.2);
+          const dry = audioCtx.createBufferSource(); dry.buffer = dryBuf;
+          const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(1150, now); bp.Q.setValueAtTime(1.1, now);
+          const dg = audioCtx.createGain(); dg.gain.setValueAtTime(2.0, now); dg.gain.exponentialRampToValueAtTime(0.005, now + 0.085);
+          dry.connect(bp); bp.connect(dg); bp.connect(clipper); dry.start(now);
+
+          const punch = audioCtx.createOscillator(); punch.type = 'sine';
+          punch.frequency.setValueAtTime(190, now); punch.frequency.exponentialRampToValueAtTime(48, now + 0.065);
+          const pg = audioCtx.createGain(); pg.gain.setValueAtTime(1.5, now); pg.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          punch.connect(pg); pg.connect(clipper); punch.start(now); punch.stop(now + 0.075);
+        }
       }
 
-      function playWhistle() {
-        ensureAudio(); if (!audioCtx) return;
-        const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), lfo = audioCtx.createOscillator(), lfoG = audioCtx.createGain(), g = audioCtx.createGain();
-        osc.type = 'sine'; osc.frequency.setValueAtTime(2950, now); lfo.frequency.setValueAtTime(38, now); lfoG.gain.setValueAtTime(140, now);
-        lfo.connect(lfoG); lfoG.connect(osc.frequency);
-        g.gain.setValueAtTime(0.02, now); g.gain.linearRampToValueAtTime(1.4, now + 0.015); g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-        osc.connect(g); connectAudioOut(g); osc.start(now); osc.stop(now + 0.45); lfo.start(now); lfo.stop(now + 0.45);
-      }
-
-      function playBeep() {
+      function playMaleHazirSynth() {
         ensureAudio(); if (!audioCtx) return;
         const now = audioCtx.currentTime;
-        const shaper = audioCtx.createWaveShaper(); shaper.curve = makeSoftClipCurve(48); shaper.oversample = '2x';
-        const bus = audioCtx.createGain(); bus.gain.setValueAtTime(2.6, now); shaper.connect(bus); connectAudioOut(bus);
-        const osc1 = audioCtx.createOscillator(), osc2 = audioCtx.createOscillator(), g = audioCtx.createGain();
-        osc1.type = 'square'; osc2.type = 'sawtooth'; osc1.frequency.setValueAtTime(2150, now); osc2.frequency.setValueAtTime(2680, now);
-        g.gain.setValueAtTime(0.01, now); g.gain.linearRampToValueAtTime(1.4, now + 0.006); g.gain.setValueAtTime(1.3, now + 0.065); g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-        osc1.connect(g); osc2.connect(g); g.connect(shaper); osc1.start(now); osc2.start(now); osc1.stop(now + 0.12); osc2.stop(now + 0.12);
+        const status = byId('voiceStatusText');
+        if (status) status.textContent = 'Komut okunuyor: HAZIR! (Erkek)';
+
+        // Kısa, tok ve kalın erkek "Hazır" vokal zarfı (formant + sub)
+        const formant1 = audioCtx.createOscillator();
+        const formant2 = audioCtx.createOscillator();
+        const sub = audioCtx.createOscillator();
+        formant1.type = 'sawtooth';
+        formant2.type = 'triangle';
+        sub.type = 'sine';
+
+        formant1.frequency.setValueAtTime(112, now);
+        formant1.frequency.linearRampToValueAtTime(126, now + 0.09);
+        formant1.frequency.exponentialRampToValueAtTime(88, now + 0.34);
+
+        formant2.frequency.setValueAtTime(224, now);
+        formant2.frequency.exponentialRampToValueAtTime(176, now + 0.34);
+
+        sub.frequency.setValueAtTime(84, now);
+        sub.frequency.exponentialRampToValueAtTime(62, now + 0.34);
+
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(780, now);
+        lp.frequency.exponentialRampToValueAtTime(340, now + 0.35);
+        lp.Q.setValueAtTime(2.2, now);
+
+        const env = audioCtx.createGain();
+        env.gain.setValueAtTime(0.001, now);
+        env.gain.linearRampToValueAtTime(0.95, now + 0.035);
+        env.gain.setValueAtTime(0.85, now + 0.16);
+        env.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+        formant1.connect(lp); formant2.connect(lp); sub.connect(env);
+        lp.connect(env); connectAudioOut(env);
+
+        formant1.start(now); formant2.start(now); sub.start(now);
+        formant1.stop(now + 0.37); formant2.stop(now + 0.37); sub.stop(now + 0.37);
+        setTimeout(() => { if (status) status.textContent = 'Komut: HAZIR! (Erkek)'; }, 380);
       }
 
-      function pickVoiceByGender(voices, gender) {
+      function findExplicitMaleVoice(voices) {
+        if (!voices || !voices.length) return null;
+        const maleRe = /\bmale\b|\bman\b|ahmet|mehmet|emre|kerem|murat|alex|daniel|fred|jorge|david|guy|ryan|thomas/i;
+        const femaleRe = /female|woman|yelda|emel|seda|zeynep|ayse|ayşe|samantha|victoria|karen|moira|zira|aria|jenny|ava/i;
+        const trMale = voices.find((v) => /tr/i.test(v.lang || '') && maleRe.test(v.name || '') && !femaleRe.test(v.name || ''));
+        if (trMale) return trMale;
+        return voices.find((v) => maleRe.test(v.name || '') && !femaleRe.test(v.name || '')) || null;
+      }
+
+      function findFemaleVoice(voices) {
         if (!voices || !voices.length) return null;
         const femaleRe = /female|woman|yelda|emel|seda|zeynep|ayse|ayşe|samantha|victoria|karen|moira|zira|aria|jenny|ava/i;
-        const maleRe = /male|man|ahmet|mehmet|emre|kerem|murat|alex|daniel|fred|jorge|david|guy|ryan|thomas/i;
-        const trVoices = voices.filter((v) => /tr/i.test(v.lang || ''));
-        const pool = trVoices.length ? trVoices : voices;
-        if (gender === 'male') {
-          return pool.find((v) => maleRe.test(v.name || '')) || voices.find((v) => maleRe.test(v.name || '')) || pool[0];
-        }
-        return pool.find((v) => femaleRe.test(v.name || '')) || voices.find((v) => femaleRe.test(v.name || '')) || pool[0];
+        const trFemale = voices.filter((v) => /tr/i.test(v.lang || '')).find((v) => femaleRe.test(v.name || ''));
+        return trFemale || voices.find((v) => femaleRe.test(v.name || '')) || voices.find((v) => /tr/i.test(v.lang || '')) || voices[0];
       }
 
       function speakCommandSafe() {
@@ -475,11 +544,40 @@
         const genderLabel = isMale ? 'Erkek' : 'Kadın';
         const text = 'HAZIR!';
         const status = byId('voiceStatusText');
+
+        clearTimeout(ttsTimer);
+        if (isMale) {
+          const synth = ('speechSynthesis' in window && typeof window.speechSynthesis.getVoices === 'function') ? window.speechSynthesis : null;
+          const maleVoice = synth ? findExplicitMaleVoice(synth.getVoices()) : null;
+          if (!maleVoice) {
+            playMaleHazirSynth();
+            return;
+          }
+          try {
+            if (synth.paused && typeof synth.resume === 'function') synth.resume();
+            synth.cancel();
+          } catch (_) {}
+          ttsTimer = setTimeout(() => {
+            try {
+              const u = new SpeechSynthesisUtterance(text);
+              u.voice = maleVoice;
+              u.lang = maleVoice.lang || 'tr-TR';
+              u.volume = 1.0;
+              u.rate = 1.15;
+              u.pitch = 0.85;
+              u.onstart = () => { if (status) status.textContent = 'Komut okunuyor: ' + text + ' (Erkek)'; };
+              u.onend = () => { if (status) status.textContent = 'Komut: ' + text + ' (Erkek) · TTS OK'; };
+              u.onerror = () => playMaleHazirSynth();
+              synth.speak(u);
+            } catch (_) { playMaleHazirSynth(); }
+          }, 45);
+          return;
+        }
+
         if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
           if (status) status.textContent = 'Komut: ' + text + ' (' + genderLabel + ') · TTS desteklenmiyor';
           return;
         }
-        clearTimeout(ttsTimer);
         const synth = window.speechSynthesis;
         try {
           if (synth.paused && typeof synth.resume === 'function') synth.resume();
@@ -491,10 +589,10 @@
             const u = new SpeechSynthesisUtterance(text);
             u.lang = 'tr-TR';
             u.volume = 1.0;
-            u.rate = isMale ? 1.15 : 1.25;
-            u.pitch = isMale ? 0.78 : 1.32;
+            u.rate = 1.25;
+            u.pitch = 1.28;
             const voices = typeof synth.getVoices === 'function' ? synth.getVoices() : [];
-            const chosen = pickVoiceByGender(voices, isMale ? 'male' : 'female');
+            const chosen = findFemaleVoice(voices);
             if (chosen) u.voice = chosen;
             u.onstart = () => { if (status) status.textContent = 'Komut okunuyor: ' + text + ' (' + genderLabel + ')'; };
             u.onend = () => { if (status) status.textContent = 'Komut: ' + text + ' (' + genderLabel + ') · TTS OK'; };
@@ -513,9 +611,7 @@
       }
 
       function playExitSound() {
-        if (state.soundType === 'whistle') playWhistle();
-        else if (state.soundType === 'beep') playBeep();
-        else playGunshot();
+        playGunshotVariant(state.soundType);
       }
 
       function triggerFlash(id, cls, ms) {
@@ -968,7 +1064,11 @@
         document.querySelectorAll('.setmode-opt').forEach((x) => x.className = x === b ? 'setmode-opt py-2.5 rounded-xl text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300' : 'setmode-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
         playCommandVoice();
       });
-      document.querySelectorAll('.sound-opt').forEach((b) => b.onclick = () => { state.soundType = b.dataset.sound; document.querySelectorAll('.sound-opt').forEach((x) => x.className = x === b ? 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300' : 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300'); playExitSound(); });
+      document.querySelectorAll('.sound-opt').forEach((b) => b.onclick = () => {
+        state.soundType = b.dataset.sound;
+        document.querySelectorAll('.sound-opt').forEach((x) => x.className = x === b ? 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300' : 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
+        playExitSound();
+      });
       document.querySelectorAll('.modal-speed-opt').forEach((b) => b.onclick = () => { state.playbackSpeed = Number(b.dataset.modalSpeed); if (byId('replayVideo')) byId('replayVideo').playbackRate = state.playbackSpeed; if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x'; document.querySelectorAll('.modal-speed-opt').forEach((x) => x.className = Number(x.dataset.modalSpeed) === state.playbackSpeed ? 'modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-emerald-400 bg-emerald-500/25 text-emerald-300' : 'modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-white/15 bg-white/5 text-slate-300'); });
 
       const rv = byId('replayVideo');
