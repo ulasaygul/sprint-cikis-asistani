@@ -10,92 +10,39 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
   <style>
-    :root {
-      color-scheme: dark;
-    }
+    :root { color-scheme: dark; }
     html, body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #0b0f17;
-      color: #f1f5f9;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
+      background-color: #0b0f17; color: #f1f5f9;
+      margin: 0; padding: 0; -webkit-tap-highlight-color: transparent;
     }
 
-    #landscapeScrollHost {
-      width: 100%;
-    }
+    #landscapeScrollHost { width: 100%; }
     #rotatableStage {
-      width: 100%;
-      max-width: 460px;
-      margin: 0 auto;
+      width: 100%; max-width: 460px; margin: 0 auto;
       padding: 12px 12px 56px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      box-sizing: border-box;
+      display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;
     }
-    /* Kesin 9:16 goruntu alani */
-    #viewportSection {
-      width: 100%;
-      aspect-ratio: 9 / 16;
-      border-radius: 24px;
-    }
+    #viewportSection { width: 100%; aspect-ratio: 9 / 16; border-radius: 24px; }
 
-    #liveVideo, #replayVideo {
-      transition: transform 0.18s ease;
-      transform-origin: center center;
-    }
-    body.video-flip-180 #liveVideo,
-    body.video-flip-180 #replayVideo {
-      transform: rotate(180deg);
-    }
+    #liveVideo, #replayVideo { transition: transform 0.18s ease; transform-origin: center center; }
+    body.video-flip-180 #liveVideo, body.video-flip-180 #replayVideo { transform: rotate(180deg); }
 
-    /* Kamera degistirme ikonu: Dikeyde sol ust kose */
     #flipCameraCornerBtn {
-      top: 12px;
-      left: 12px;
-      right: auto;
-      bottom: auto;
-      transform-origin: center center;
+      top: 12px; left: 12px; right: auto; bottom: auto; transform-origin: center center;
       transition: transform 0.2s ease, top 0.2s ease, right 0.2s ease, left 0.2s ease, bottom 0.2s ease;
     }
-    /* Yatayda sag uzun kenarin sol ucunda, biraz icerde */
-    body.mode-landscape #flipCameraCornerBtn {
-      top: 28px;
-      right: 28px;
-      left: auto;
-      bottom: auto;
-      transform: rotate(90deg);
-    }
+    body.mode-landscape #flipCameraCornerBtn { top: 28px; right: 28px; left: auto; bottom: auto; transform: rotate(90deg); }
 
-    /* Sag ust buton grubu: Dikeyde sag ustte yan yana */
     #topRightControls {
-      position: absolute;
-      top: 12px;
-      right: 12px;
-      left: auto;
-      bottom: auto;
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 6px;
-      z-index: 20;
-      transform-origin: right center;
+      position: absolute; top: 12px; right: 12px; left: auto; bottom: auto;
+      display: flex; flex-direction: row; align-items: center; justify-content: flex-end;
+      gap: 6px; z-index: 20; transform-origin: right center;
       transition: transform 0.2s ease, top 0.2s ease, right 0.2s ease, left 0.2s ease, bottom 0.2s ease;
     }
-    /* Yatayda sag uzun kenarin sag ucunda, ic ve asagi alinmis */
     body.mode-landscape #topRightControls {
-      top: auto;
-      left: auto;
-      bottom: 44px;
-      right: 28px;
-      flex-direction: row;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 6px;
-      transform: rotate(90deg);
+      top: auto; left: auto; bottom: 44px; right: 28px;
+      flex-direction: row; align-items: center; justify-content: flex-end; gap: 6px; transform: rotate(90deg);
     }
 
     @keyframes startFlash { 0% { opacity: 0.96; } 100% { opacity: 0; } }
@@ -104,62 +51,24 @@
     @keyframes setFlash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
     .set-flash-active { animation: setFlash 0.35s ease-out forwards; }
 
-    @keyframes holdPulse {
-      0%, 100% { transform: scale(1); opacity: 0.7; }
-      50% { transform: scale(1.1); opacity: 1; }
-    }
+    @keyframes holdPulse { 0%, 100% { transform: scale(1); opacity: 0.7; } 50% { transform: scale(1.1); opacity: 1; } }
     .hold-pulse { animation: holdPulse 1.3s ease-in-out infinite; }
 
-    input[type="range"] {
-      -webkit-appearance: none;
-      appearance: none;
-      background: #1e293b;
-      height: 6px;
-      border-radius: 9999px;
-      outline: none;
-    }
+    input[type="range"] { -webkit-appearance: none; appearance: none; background: #1e293b; height: 6px; border-radius: 9999px; outline: none; }
     input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 22px;
-      height: 22px;
-      border-radius: 9999px;
-      background: #10b981;
-      border: 2px solid #0b0f17;
-      box-shadow: 0 0 10px rgba(16, 185, 129, 0.45);
-      cursor: pointer;
+      -webkit-appearance: none; appearance: none; width: 22px; height: 22px; border-radius: 9999px;
+      background: #10b981; border: 2px solid #0b0f17; box-shadow: 0 0 10px rgba(16, 185, 129, 0.45); cursor: pointer;
     }
-    input[type="range"].amber-slider::-webkit-slider-thumb {
-      background: #f59e0b;
-      box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
-    }
-    input[type="range"].scrubber-slider::-webkit-slider-thumb {
-      background: #f8fafc;
-      width: 18px;
-      height: 18px;
-      box-shadow: 0 0 8px rgba(255, 255, 255, 0.55);
-    }
+    input[type="range"].amber-slider::-webkit-slider-thumb { background: #f59e0b; box-shadow: 0 0 10px rgba(245, 158, 11, 0.45); }
+    input[type="range"].scrubber-slider::-webkit-slider-thumb { background: #f8fafc; width: 18px; height: 18px; box-shadow: 0 0 8px rgba(255, 255, 255, 0.55); }
 
     #fullscreenReplayModal {
-      display: none !important;
-      pointer-events: none;
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      height: 100dvh;
-      z-index: 1000;
-      background-color: #000000;
-      flex-direction: column;
-      justify-content: space-between;
+      display: none !important; pointer-events: none;
+      position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh;
+      z-index: 1000; background-color: #000000; flex-direction: column; justify-content: space-between;
     }
-    #fullscreenReplayModal.is-open {
-      display: flex !important;
-      pointer-events: auto;
-    }
-    #replayPoseCanvas.manual-active,
-    #livePoseCanvas.heel-pick-active,
-    #replayPoseCanvas.heel-pick-active { pointer-events: auto; cursor: crosshair; }
+    #fullscreenReplayModal.is-open { display: flex !important; pointer-events: auto; }
+    #replayPoseCanvas.manual-active, #livePoseCanvas.heel-pick-active, #replayPoseCanvas.heel-pick-active { pointer-events: auto; cursor: crosshair; }
   </style>
 </head>
 <body class="mode-portrait">
@@ -175,7 +84,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.61 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.63 • 01.01</p>
             </div>
           </div>
         </header>
@@ -203,54 +112,28 @@
         <video id="liveVideo" autoplay playsinline muted class="w-full h-full object-contain bg-black"></video>
         <canvas id="livePoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-10"></canvas>
 
-        <button
-          id="flipCameraCornerBtn"
-          type="button"
-          title="Ön / Arka Kamera Değiştir"
-          aria-label="Ön / Arka Kamera Değiştir"
-          class="absolute z-20 w-9 h-9 rounded-full bg-black/65 border border-white/20 text-slate-100 hover:bg-black/85 active:scale-95 flex items-center justify-center backdrop-blur-[2px]"
-        >
+        <button id="flipCameraCornerBtn" type="button" title="Ön / Arka Kamera Değiştir" aria-label="Ön / Arka Kamera Değiştir"
+          class="absolute z-20 w-9 h-9 rounded-full bg-black/65 border border-white/20 text-slate-100 hover:bg-black/85 active:scale-95 flex items-center justify-center backdrop-blur-[2px]">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M7 16l-4-4m0 0l4-4m-4 4h18m-4 4l4 4m0 0l-4 4m4-4H3" />
           </svg>
         </button>
 
         <div id="topRightControls">
-          <button
-            id="heelAnalysisBtn"
-            type="button"
-            aria-pressed="false"
-            title="Topuk ve Zemin Analizi (4 Nokta Zorunlu)"
-            class="px-2.5 py-1 rounded-full bg-amber-950/85 border border-amber-400/70 text-[10px] font-extrabold text-amber-200 hover:bg-amber-900/90 active:scale-95 backdrop-blur-[2px] whitespace-nowrap"
-          >
+          <button id="heelAnalysisBtn" type="button" aria-pressed="false" title="Topuk ve Zemin Analizi (4 Nokta Zorunlu)"
+            class="px-2.5 py-1 rounded-full bg-amber-950/85 border border-amber-400/70 text-[10px] font-extrabold text-amber-200 hover:bg-amber-900/90 active:scale-95 backdrop-blur-[2px] whitespace-nowrap">
             Topuk Analizi
           </button>
-
-          <button
-            id="flipVideo180Btn"
-            type="button"
-            aria-pressed="false"
-            title="Görüntüyü 180° Çevir"
-            class="px-2 py-1 rounded-full bg-black/65 border border-white/20 text-[10px] font-extrabold text-slate-100 hover:bg-black/85 active:scale-95 backdrop-blur-[2px] whitespace-nowrap"
-          >
+          <button id="flipVideo180Btn" type="button" aria-pressed="false" title="Görüntüyü 180° Çevir"
+            class="px-2 py-1 rounded-full bg-black/65 border border-white/20 text-[10px] font-extrabold text-slate-100 hover:bg-black/85 active:scale-95 backdrop-blur-[2px] whitespace-nowrap">
             180°
           </button>
-
-          <button
-            id="orientationOverlayBtn"
-            type="button"
-            aria-pressed="false"
-            class="px-2.5 py-1 rounded-full bg-cyan-950/85 border border-cyan-400/70 text-[10px] font-extrabold text-cyan-200 hover:bg-cyan-900/90 active:scale-95 backdrop-blur-[2px] whitespace-nowrap"
-          >
+          <button id="orientationOverlayBtn" type="button" aria-pressed="false"
+            class="px-2.5 py-1 rounded-full bg-cyan-950/85 border border-cyan-400/70 text-[10px] font-extrabold text-cyan-200 hover:bg-cyan-900/90 active:scale-95 backdrop-blur-[2px] whitespace-nowrap">
             <span id="overlayModeLabel">Dikey</span>
           </button>
-
-          <button
-            id="liveAnalyzeToggleBtn"
-            type="button"
-            aria-pressed="true"
-            class="hidden px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-[10px] font-bold text-slate-200/85 hover:bg-black/75 active:scale-95 flex items-center gap-1.5 backdrop-blur-[2px] whitespace-nowrap"
-          >
+          <button id="liveAnalyzeToggleBtn" type="button" aria-pressed="true"
+            class="hidden px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-[10px] font-bold text-slate-200/85 hover:bg-black/75 active:scale-95 flex items-center gap-1.5 backdrop-blur-[2px] whitespace-nowrap">
             <span id="liveAnalyzeDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
             <span id="liveAnalyzeLabel">Analiz: Açık</span>
           </button>
@@ -265,20 +148,12 @@
         <div id="setFlashOverlay" class="pointer-events-none hidden absolute inset-0 bg-amber-400 z-20"></div>
 
         <div id="cameraPlaceholder" class="absolute inset-0 bg-[#151c28]/95 flex flex-col items-center justify-center p-4 text-center z-10">
-          <span id="modeBadge" class="mb-2 px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">
-            Dikey Mod · Sadece Ses
-          </span>
+          <span id="modeBadge" class="mb-2 px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">Dikey Mod · Sadece Ses</span>
           <p id="placeholderTitle" class="text-sm font-bold text-white mb-0.5">Kamera Hazır Değil</p>
-          <p id="placeholderDesc" class="text-[11px] text-slate-400 mb-3 max-w-[300px]">
-            Dikey çekim hazır. Yatay çekimde görüntü ters gelirse sağ üstten 180° butonuna basabilirsin.
-          </p>
+          <p id="placeholderDesc" class="text-[11px] text-slate-400 mb-3 max-w-[300px]">Dikey çekim hazır. Yatay çekimde görüntü ters gelirse sağ üstten 180° butonuna basabilirsin.</p>
           <div class="flex flex-wrap items-center justify-center gap-2">
-            <button id="startCameraBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black tracking-wide active:scale-95 transition shadow-lg">
-              Kamerayı Başlat
-            </button>
-            <button id="uploadGalleryBtn" type="button" class="px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 text-xs font-black tracking-wide active:scale-95 transition">
-              Galeriden Yükle
-            </button>
+            <button id="startCameraBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black tracking-wide active:scale-95 transition shadow-lg">Kamerayı Başlat</button>
+            <button id="uploadGalleryBtn" type="button" class="px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 text-xs font-black tracking-wide active:scale-95 transition">Galeriden Yükle</button>
           </div>
         </div>
 
@@ -309,16 +184,9 @@
       </section>
 
       <section id="controlsSection" class="flex flex-col gap-2.5">
-        <button id="startBtn" type="button" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-400 text-slate-950 font-black text-lg tracking-wider uppercase shadow-lg active:scale-[0.98] transition">
-          ▶ BAŞLAT
-        </button>
-        <button id="stopBtn" type="button" class="hidden w-full py-4 rounded-2xl bg-red-600 text-white font-black text-lg tracking-wider uppercase shadow-lg active:scale-[0.98] transition">
-          ■ DURDUR
-        </button>
-
-        <button id="uploadGalleryToolbarBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#151c28] border border-cyan-500/40 text-cyan-200 font-bold text-xs tracking-wide active:scale-[0.99] transition">
-          Galeriden Video Yükle (Analiz Et)
-        </button>
+        <button id="startBtn" type="button" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-400 text-slate-950 font-black text-lg tracking-wider uppercase shadow-lg active:scale-[0.98] transition">▶ BAŞLAT</button>
+        <button id="stopBtn" type="button" class="hidden w-full py-4 rounded-2xl bg-red-600 text-white font-black text-lg tracking-wider uppercase shadow-lg active:scale-[0.98] transition">■ DURDUR</button>
+        <button id="uploadGalleryToolbarBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#151c28] border border-cyan-500/40 text-cyan-200 font-bold text-xs tracking-wide active:scale-[0.99] transition">Galeriden Video Yükle (Analiz Et)</button>
 
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 grid grid-cols-2 gap-3">
           <div>
@@ -454,6 +322,14 @@
       const COLORS = { green: '#10b981', yellow: '#f59e0b', red: '#ef4444' };
       const TOL_GREEN = 10, TOL_YELLOW = 20, TARGET_EXT_DEG = 180, TARGET_GROUND_DEG = 45, FREEZE_DURATION_SEC = 2.0;
       const HEEL_LABELS = ['Sol Topuk', 'Sağ Topuk', 'Zemin Sol', 'Zemin Sağ'];
+      const HEEL_LIMIT_RATIO = 2.0; // Baslangic yuksekliginin 2 kati limit
+
+      const trackCanvas = document.createElement('canvas');
+      trackCanvas.width = 240;
+      trackCanvas.height = 135;
+      const trackCtx = trackCanvas.getContext('2d', { willReadFrequently: true });
+      const PATCH_R = 5;
+      const SEARCH_R = 14;
 
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
@@ -461,12 +337,10 @@
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         cameraLagMs: 280,
-        landscapeMode: false,
-        flipVideo180: false,
+        landscapeMode: false, flipVideo180: false,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
-        heelMode: false,
-        heelPoints: [], // [leftHeel, rightHeel, groundA, groundB]
-        heelReady: false,
+        heelMode: false, heelPoints: [], heelBasePoints: null, heelBaseDists: null,
+        heelTemplates: [null, null], heelReady: false, lastTrackTime: -1,
         phaseMode: 'auto',
         step1Captured: false, step1PeakScore: -999, step1PeakTime: 0, step1PeakLandmarks: null, step1DropCount: 0,
         seekingToPeak: false, prevReplayTime: 0,
@@ -487,156 +361,195 @@
         document.body.classList.toggle('mode-landscape', isLand);
         document.body.classList.toggle('mode-portrait', !isLand);
         document.body.classList.toggle('video-flip-180', state.flipVideo180);
-
-        const oBtn = byId('orientationOverlayBtn');
-        const oLbl = byId('overlayModeLabel');
-        const fBtn = byId('flipVideo180Btn');
-        const badge = byId('modeBadge');
-
+        const oBtn = byId('orientationOverlayBtn'), oLbl = byId('overlayModeLabel'), fBtn = byId('flipVideo180Btn'), badge = byId('modeBadge');
         if (oBtn) oBtn.setAttribute('aria-pressed', String(isLand));
         if (oLbl) oLbl.textContent = isLand ? 'Yatay' : 'Dikey';
         if (fBtn) fBtn.setAttribute('aria-pressed', String(state.flipVideo180));
         if (badge) badge.textContent = (isLand ? 'Yatay Buton' : 'Dikey Mod') + (state.flipVideo180 ? ' · 180°' : '') + ' · Sadece Ses';
       }
+      function toggleOrientationMode() { state.landscapeMode = !state.landscapeMode; syncOrientationUI(); updatePhaseUI(); resetStep1Tracker(); }
+      function toggleFlip180() { state.flipVideo180 = !state.flipVideo180; syncOrientationUI(); }
 
-      function toggleOrientationMode() {
-        state.landscapeMode = !state.landscapeMode;
-        syncOrientationUI();
-        updatePhaseUI();
-        resetStep1Tracker();
+      function captureGrayFrame(video) {
+        if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
+        const w = trackCanvas.width, h = trackCanvas.height;
+        trackCtx.drawImage(video, 0, 0, w, h);
+        const img = trackCtx.getImageData(0, 0, w, h).data;
+        const gray = new Uint8Array(w * h);
+        for (let i = 0, j = 0; i < img.length; i += 4, j++) gray[j] = (img[i] * 77 + img[i + 1] * 150 + img[i + 2] * 29) >> 8;
+        return gray;
       }
 
-      function toggleFlip180() {
-        state.flipVideo180 = !state.flipVideo180;
-        syncOrientationUI();
+      function extractPatch(gray, w, h, cx, cy) {
+        const size = PATCH_R * 2 + 1, patch = new Uint8Array(size * size);
+        let k = 0;
+        for (let dy = -PATCH_R; dy <= PATCH_R; dy++) {
+          const y = Math.max(0, Math.min(h - 1, cy + dy));
+          for (let dx = -PATCH_R; dx <= PATCH_R; dx++) patch[k++] = gray[y * w + Math.max(0, Math.min(w - 1, cx + dx))];
+        }
+        return patch;
+      }
+
+      function initHeelTemplates(video) {
+        const gray = captureGrayFrame(video);
+        if (!gray || state.heelPoints.length < 4) return false;
+        const w = trackCanvas.width, h = trackCanvas.height;
+        state.heelBasePoints = state.heelPoints.map((p) => ({ x: p.x, y: p.y }));
+        state.heelBaseDists = [
+          pointToLineDistNorm(state.heelPoints[0], state.heelPoints[2], state.heelPoints[3]),
+          pointToLineDistNorm(state.heelPoints[1], state.heelPoints[2], state.heelPoints[3])
+        ];
+        for (let i = 0; i < 2; i++) {
+          const cx = Math.round(state.heelPoints[i].x * (w - 1)), cy = Math.round(state.heelPoints[i].y * (h - 1));
+          state.heelTemplates[i] = extractPatch(gray, w, h, cx, cy);
+        }
+        state.lastTrackTime = video.currentTime || 0;
+        return true;
+      }
+
+      function trackHeelsStep(video) {
+        if (!state.heelReady || !video || video.readyState < 2 || !state.heelTemplates[0] || !state.heelTemplates[1]) return;
+        const curT = video.currentTime || 0;
+        if (curT < state.lastTrackTime - 0.15 && state.heelBasePoints) {
+          state.heelPoints[0] = { x: state.heelBasePoints[0].x, y: state.heelBasePoints[0].y };
+          state.heelPoints[1] = { x: state.heelBasePoints[1].x, y: state.heelBasePoints[1].y };
+          initHeelTemplates(video); return;
+        }
+        if (Math.abs(curT - state.lastTrackTime) < 0.015) return;
+        state.lastTrackTime = curT;
+
+        const gray = captureGrayFrame(video);
+        if (!gray) return;
+        const w = trackCanvas.width, h = trackCanvas.height, size = PATCH_R * 2 + 1;
+
+        for (let i = 0; i < 2; i++) {
+          const tpl = state.heelTemplates[i];
+          const cx0 = Math.round(state.heelPoints[i].x * (w - 1)), cy0 = Math.round(state.heelPoints[i].y * (h - 1));
+          let bestX = cx0, bestY = cy0, bestSad = 1e12;
+          for (let sy = -SEARCH_R; sy <= SEARCH_R; sy++) {
+            const cy = cy0 + sy; if (cy < PATCH_R || cy >= h - PATCH_R) continue;
+            for (let sx = -SEARCH_R; sx <= SEARCH_R; sx++) {
+              const cx = cx0 + sx; if (cx < PATCH_R || cx >= w - PATCH_R) continue;
+              let sad = 0, k = 0;
+              for (let dy = -PATCH_R; dy <= PATCH_R; dy++) {
+                const row = (cy + dy) * w;
+                for (let dx = -PATCH_R; dx <= PATCH_R; dx++) { const diff = gray[row + cx + dx] - tpl[k++]; sad += diff < 0 ? -diff : diff; }
+              }
+              if (sad < bestSad) { bestSad = sad; bestX = cx; bestY = cy; }
+            }
+          }
+          state.heelPoints[i].x = bestX / (w - 1);
+          state.heelPoints[i].y = bestY / (h - 1);
+          const fresh = extractPatch(gray, w, h, bestX, bestY);
+          for (let k = 0; k < size * size; k++) tpl[k] = (tpl[k] * 3 + fresh[k]) >> 2;
+        }
       }
 
       function syncHeelUI() {
-        const count = state.heelPoints.length;
-        const active = state.heelMode;
-        const hBtn = byId('heelAnalysisBtn');
-        const mBtn = byId('modalHeelBtn');
-        const banner = byId('heelPromptBanner');
-        const promptTxt = byId('heelPromptText');
-        const statusPill = byId('heelStatusPill');
-
+        const count = state.heelPoints.length, active = state.heelMode;
+        const hBtn = byId('heelAnalysisBtn'), mBtn = byId('modalHeelBtn'), banner = byId('heelPromptBanner'), promptTxt = byId('heelPromptText'), statusPill = byId('heelStatusPill');
         if (hBtn) {
           hBtn.setAttribute('aria-pressed', String(active || state.heelReady));
           hBtn.className = 'px-2.5 py-1 rounded-full text-[10px] font-extrabold backdrop-blur-[2px] whitespace-nowrap ' +
-            (active ? 'bg-amber-400 text-slate-950 border border-amber-200' :
-              state.heelReady ? 'bg-emerald-950/90 border border-emerald-400 text-emerald-200' :
-                'bg-amber-950/85 border border-amber-400/70 text-amber-200 hover:bg-amber-900/90');
-          hBtn.textContent = state.heelReady ? 'Topuk: 4/4' : (active ? 'Topuk ' + count + '/4' : 'Topuk Analizi');
+            (active ? 'bg-amber-400 text-slate-950 border border-amber-200' : state.heelReady ? 'bg-emerald-950/90 border border-emerald-400 text-emerald-200' : 'bg-amber-950/85 border border-amber-400/70 text-amber-200 hover:bg-amber-900/90');
+          hBtn.textContent = state.heelReady ? 'Topuk: 2x Limit' : (active ? 'Topuk ' + count + '/4' : 'Topuk Analizi');
         }
         if (mBtn) {
           mBtn.setAttribute('aria-pressed', String(active || state.heelReady));
-          mBtn.textContent = state.heelReady ? 'Topuk: 4/4' : (active ? 'Topuk ' + count + '/4' : 'Topuk Analizi');
+          mBtn.textContent = state.heelReady ? 'Topuk: 2x Limit' : (active ? 'Topuk ' + count + '/4' : 'Topuk Analizi');
         }
         if (banner && promptTxt) {
-          if (active && count < 4) {
-            promptTxt.textContent = (count + 1) + '/4 Zorunlu: ' + HEEL_LABELS[count] + ' işaretle';
-            banner.classList.remove('hidden');
-          } else {
-            banner.classList.add('hidden');
-          }
+          if (active && count < 4) { promptTxt.textContent = (count + 1) + '/4 Zorunlu: ' + HEEL_LABELS[count] + ' işaretle'; banner.classList.remove('hidden'); }
+          else banner.classList.add('hidden');
         }
         if (statusPill) {
-          if (active || state.heelReady) {
-            statusPill.textContent = state.heelReady ? 'Topuk/Zemin: Hazır (4/4)' : 'Topuk: ' + count + '/4 (' + HEEL_LABELS[count] + ')';
-            statusPill.classList.remove('hidden');
-          } else {
-            statusPill.classList.add('hidden');
-          }
+          if (active || state.heelReady) { statusPill.textContent = state.heelReady ? 'Topuk Takip: Limit 2.0x' : 'Topuk: ' + count + '/4 (' + HEEL_LABELS[count] + ')'; statusPill.classList.remove('hidden'); }
+          else statusPill.classList.add('hidden');
         }
-        const liveC = byId('livePoseCanvas');
-        const repC = byId('replayPoseCanvas');
-        if (liveC) liveC.classList.toggle('heel-pick-active', active);
-        if (repC) repC.classList.toggle('heel-pick-active', active);
+        if (byId('livePoseCanvas')) byId('livePoseCanvas').classList.toggle('heel-pick-active', active);
+        if (byId('replayPoseCanvas')) byId('replayPoseCanvas').classList.toggle('heel-pick-active', active);
       }
 
       function startHeelAnalysis() {
-        state.manualMode = false;
-        state.manualPoints = [];
-        byId('replayPoseCanvas').classList.remove('manual-active');
-        byId('manualHintPill').classList.add('hidden');
-        state.heelMode = true;
-        state.heelPoints = [];
-        state.heelReady = false;
-        syncHeelUI();
-        showToast('Topuk Analizi: Sol topuk, Sağ topuk, Zemin Sol ve Zemin Sağ noktalarını sırayla işaretle.');
+        state.manualMode = false; state.manualPoints = [];
+        byId('replayPoseCanvas').classList.remove('manual-active'); byId('manualHintPill').classList.add('hidden');
+        state.heelMode = true; state.heelPoints = []; state.heelBasePoints = null; state.heelBaseDists = null; state.heelTemplates = [null, null]; state.heelReady = false;
+        syncHeelUI(); startPoseLoop();
+        showToast('Topuk Analizi: Sol topuk, Sağ topuk, Zemin Sol ve Zemin Sağ noktalarını sırayla işaretle (limit: başlangıcın 2.0x katı).');
       }
 
       function resetHeelAnalysis() {
-        state.heelPoints = [];
-        state.heelReady = false;
-        state.heelMode = true;
+        state.heelPoints = []; state.heelBasePoints = null; state.heelBaseDists = null; state.heelTemplates = [null, null]; state.heelReady = false; state.heelMode = true;
         syncHeelUI();
       }
 
       function pointToLineDistNorm(pt, a, b) {
-        const dx = b.x - a.x, dy = b.y - a.y;
-        const lenSq = dx * dx + dy * dy;
+        const dx = b.x - a.x, dy = b.y - a.y, lenSq = dx * dx + dy * dy;
         if (lenSq < 1e-8) return Math.abs(pt.y - a.y);
         const t = Math.max(0, Math.min(1, ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / lenSq));
-        const px = a.x + t * dx, py = a.y + t * dy;
-        return Math.hypot(pt.x - px, pt.y - py);
+        return Math.hypot(pt.x - (a.x + t * dx), pt.y - (a.y + t * dy));
+      }
+
+      function projectPointToLine(pt, a, b) {
+        const dx = b.x - a.x, dy = b.y - a.y, lenSq = dx * dx + dy * dy;
+        if (lenSq < 1e-8) return { x: pt.x, y: a.y };
+        const t = Math.max(0, Math.min(1, ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / lenSq));
+        return { x: a.x + t * dx, y: a.y + t * dy };
       }
 
       function drawHeelOverlay(canvas, video) {
         if (!canvas || !video || !state.heelPoints.length) return;
         syncCanvasToVideo(canvas, video);
-        const ctx = canvas.getContext('2d');
-        const r = getVideoRenderRect(canvas, video);
-        const px = (p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h });
+        const ctx = canvas.getContext('2d'), r = getVideoRenderRect(canvas, video), px = (p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h });
         const pts = state.heelPoints.map(px);
 
         if (pts.length >= 4) {
           ctx.save();
-          ctx.strokeStyle = '#38bdf8';
-          ctx.lineWidth = 3;
-          ctx.setLineDash([8, 6]);
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
           ctx.beginPath(); ctx.moveTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y); ctx.stroke();
           ctx.setLineDash([]);
 
           const dLeft = pointToLineDistNorm(state.heelPoints[0], state.heelPoints[2], state.heelPoints[3]);
           const dRight = pointToLineDistNorm(state.heelPoints[1], state.heelPoints[2], state.heelPoints[3]);
-          const leftPct = (dLeft * 100).toFixed(1);
-          const rightPct = (dRight * 100).toFixed(1);
-          const leftCol = dLeft > 0.04 ? COLORS.red : COLORS.green;
-          const rightCol = dRight > 0.04 ? COLORS.red : COLORS.green;
+          const baseL = Math.max(0.002, state.heelBaseDists ? state.heelBaseDists[0] : dLeft);
+          const baseR = Math.max(0.002, state.heelBaseDists ? state.heelBaseDists[1] : dRight);
+          const ratioL = dLeft / baseL;
+          const ratioR = dRight / baseR;
+          const leftCol = ratioL >= HEEL_LIMIT_RATIO ? COLORS.red : COLORS.green;
+          const rightCol = ratioR >= HEEL_LIMIT_RATIO ? COLORS.red : COLORS.green;
+
+          const pL = px(projectPointToLine(state.heelPoints[0], state.heelPoints[2], state.heelPoints[3]));
+          const pR = px(projectPointToLine(state.heelPoints[1], state.heelPoints[2], state.heelPoints[3]));
 
           ctx.strokeStyle = leftCol; ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[0].x, pts[2].y); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pL.x, pL.y); ctx.stroke();
           ctx.strokeStyle = rightCol; ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.moveTo(pts[1].x, pts[1].y); ctx.lineTo(pts[1].x, pts[3].y); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(pts[1].x, pts[1].y); ctx.lineTo(pR.x, pR.y); ctx.stroke();
 
-          drawAngleTag(ctx, canvas, pts[0].x, pts[0].y, 'SOL Δh ' + leftPct + '%', leftCol);
-          drawAngleTag(ctx, canvas, pts[1].x, pts[1].y, 'SAĞ Δh ' + rightPct + '%', rightCol);
+          drawAngleTag(ctx, canvas, pts[0].x, pts[0].y, 'SOL ' + ratioL.toFixed(2) + 'x' + (ratioL >= HEEL_LIMIT_RATIO ? ' LIMIT!' : ''), leftCol);
+          drawAngleTag(ctx, canvas, pts[1].x, pts[1].y, 'SAĞ ' + ratioR.toFixed(2) + 'x' + (ratioR >= HEEL_LIMIT_RATIO ? ' LIMIT!' : ''), rightCol);
           ctx.restore();
         }
 
         pts.forEach((p, idx) => {
           const col = idx < 2 ? COLORS.yellow : '#38bdf8';
           drawJointDot(ctx, p.x, p.y, col, 8);
-          drawAngleTag(ctx, canvas, p.x, p.y, (idx + 1) + '.' + HEEL_LABELS[idx], col);
+          if (idx >= 2 || pts.length < 4) drawAngleTag(ctx, canvas, p.x, p.y, (idx + 1) + '.' + HEEL_LABELS[idx], col);
         });
       }
 
       function handleCanvasPick(canvas, video, e) {
         if (!state.heelMode) return false;
-        const rect = canvas.getBoundingClientRect();
-        const dpr = canvas.width / Math.max(1, rect.width);
-        const vr = getVideoRenderRect(canvas, video);
+        const rect = canvas.getBoundingClientRect(), dpr = canvas.width / Math.max(1, rect.width), vr = getVideoRenderRect(canvas, video);
         const nx = Math.max(0, Math.min(1, ((e.clientX - rect.left) * dpr - vr.x) / Math.max(1, vr.w)));
         const ny = Math.max(0, Math.min(1, ((e.clientY - rect.top) * dpr - vr.y) / Math.max(1, vr.h)));
         state.heelPoints.push({ x: nx, y: ny });
         if (state.heelPoints.length >= 4) {
           state.heelMode = false;
-          state.heelReady = true;
-          showToast('4/4 nokta tamamlandı: Sol/Sağ topuk ve zemin referansı kilitlendi.');
+          state.heelReady = initHeelTemplates(video);
+          showToast(state.heelReady ? '4/4 tamamlandı: 2.0x limit ile topuk takibi aktif!' : '4/4 tamamlandı (video karesi bekleniyor).');
         }
-        syncHeelUI();
-        drawHeelOverlay(canvas, video);
+        syncHeelUI(); drawHeelOverlay(canvas, video); startPoseLoop();
         return true;
       }
 
@@ -664,10 +577,8 @@
               comp.ratio.setValueAtTime(14, audioCtx.currentTime);
               comp.attack.setValueAtTime(0.002, audioCtx.currentTime);
               comp.release.setValueAtTime(0.12, audioCtx.currentTime);
-              masterBus = audioCtx.createGain();
-              masterBus.gain.setValueAtTime(1.85, audioCtx.currentTime);
-              comp.connect(masterBus);
-              masterBus.connect(audioCtx.destination);
+              masterBus = audioCtx.createGain(); masterBus.gain.setValueAtTime(1.85, audioCtx.currentTime);
+              comp.connect(masterBus); masterBus.connect(audioCtx.destination);
               if (audioDest) masterBus.connect(audioDest);
               audioCtx._compInput = comp;
             }
@@ -677,11 +588,7 @@
           byId('audioStateText').textContent = 'Ses: Aktif';
         } catch (e) { showToast('Ses hatası: ' + e.message, 'warning'); }
       }
-      function connectAudioOut(node) {
-        if (!audioCtx) return;
-        const target = audioCtx._compInput || audioCtx.destination;
-        node.connect(target);
-      }
+      function connectAudioOut(node) { if (audioCtx) node.connect(audioCtx._compInput || audioCtx.destination); }
 
       function makeSoftClipCurve(amount) {
         const samples = 44100, curve = new Float32Array(samples), deg = Math.PI / 180;
@@ -999,6 +906,7 @@
           }
           if (canvas) {
             canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+            if (vid && state.heelReady) trackHeelsStep(vid);
             if (vid && (state.heelMode || state.heelReady)) drawHeelOverlay(canvas, vid);
           }
           rafId = requestAnimationFrame(tick);
@@ -1031,14 +939,11 @@
         byId('modalSaveBtn').classList.toggle('hidden', !canSave);
         const filePill = byId('replayFilePill');
         if (fileName) { filePill.textContent = fileName; filePill.classList.remove('hidden'); } else filePill.classList.add('hidden');
-
         const holdPill = byId('replayHoldPill');
         if (!fileName && state.lastHoldDurationSec !== null) { holdPill.textContent = 'Bekleme: ' + state.lastHoldDurationSec.toFixed(2) + ' sn'; holdPill.classList.remove('hidden'); } else holdPill.classList.add('hidden');
-
         if (fileName) byId('replayReactionPill').classList.add('hidden'); else updateReactionPill();
         if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x';
-        syncHeelUI();
-        syncAnalyzeUI(); modal.classList.add('is-open');
+        syncHeelUI(); syncAnalyzeUI(); modal.classList.add('is-open');
         vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
       }
 
@@ -1154,10 +1059,7 @@
       byId('heelAnalysisBtn').onclick = startHeelAnalysis;
       byId('modalHeelBtn').onclick = startHeelAnalysis;
       byId('heelResetBtn').onclick = resetHeelAnalysis;
-
-      byId('livePoseCanvas').onclick = (e) => {
-        handleCanvasPick(byId('livePoseCanvas'), byId('liveVideo'), e);
-      };
+      byId('livePoseCanvas').onclick = (e) => { handleCanvasPick(byId('livePoseCanvas'), byId('liveVideo'), e); };
 
       const pickGallery = () => { ensureAudio(); byId('galleryVideoInput').value = ''; byId('galleryVideoInput').click(); };
       byId('uploadGalleryBtn').onclick = pickGallery; byId('uploadGalleryToolbarBtn').onclick = pickGallery;
