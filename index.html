@@ -32,6 +32,12 @@
       height: auto;
       position: static;
     }
+    body.mode-portrait #landscapeScrollHost {
+      position: static;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
     body.mode-portrait #rotatableStage {
       position: static;
       width: 100%;
@@ -54,7 +60,7 @@
       border-radius: 24px;
     }
 
-    /* Varsayilan Yatay Mod: +90deg cevirerek tam oturma (kayip alan yok) */
+    /* Yatay Mod: Dis sarici kaydirilir, ic sahne +90deg doner */
     body.mode-landscape {
       overflow: hidden;
       width: var(--vw);
@@ -62,18 +68,23 @@
       position: fixed;
       inset: 0;
     }
-    body.mode-landscape #rotatableStage {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: var(--vh);
-      height: var(--vw);
-      transform: translate(-50%, -50%) rotate(90deg);
-      transform-origin: center center;
+    body.mode-landscape #landscapeScrollHost {
+      position: relative;
+      width: 100%;
+      height: 100%;
       overflow-y: auto;
       overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
-      padding: 10px 14px 48px 14px;
+      touch-action: pan-y;
+    }
+    body.mode-landscape #rotatableStage {
+      position: relative;
+      width: var(--vh);
+      min-height: var(--vw);
+      margin: calc((var(--vw) - var(--vh)) / 2) auto;
+      transform: rotate(90deg);
+      transform-origin: center center;
+      padding: 10px 14px 64px 14px;
       display: flex;
       flex-direction: column;
       gap: 12px;
@@ -81,8 +92,8 @@
     }
     body.mode-landscape #viewportSection {
       width: 100%;
-      min-height: calc(var(--vw) - 20px);
-      height: calc(var(--vw) - 20px);
+      height: clamp(220px, calc(var(--vw) - 116px), 420px);
+      min-height: 220px;
       flex-shrink: 0;
       border-radius: 24px;
     }
@@ -155,206 +166,208 @@
   </style>
 </head>
 <body class="min-h-screen mode-landscape">
-  <div id="rotatableStage">
-    <div id="compactHeader" class="flex flex-col gap-2">
-      <header class="flex items-center justify-between px-1">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m5-2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+  <div id="landscapeScrollHost">
+    <div id="rotatableStage">
+      <div id="compactHeader" class="flex flex-col gap-2">
+        <header class="flex items-center justify-between px-1">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m5-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.48 • 01.01</p>
+            </div>
+          </div>
+        </header>
+
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#151c28] border border-slate-800 text-[11px]">
+          <div class="flex items-center gap-1.5 text-slate-300">
+            <span id="audioDot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+            <span id="audioStateText">Ses: Hazır</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-slate-300">
+            <span id="cameraDot" class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span>
+            <span id="cameraStateText">Sadece Ses Modu</span>
+          </div>
+        </div>
+
+        <div id="toastBox" class="hidden rounded-2xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-xs font-semibold text-slate-100 flex items-start justify-between gap-2 shadow-lg">
+          <span id="toastText">Bilgi</span>
+          <button id="dismissToastBtn" type="button" class="text-slate-300 hover:text-white font-bold text-base leading-none px-1">&times;</button>
+        </div>
+      </div>
+
+      <input id="galleryVideoInput" type="file" accept="video/*" class="hidden" />
+
+      <section id="viewportSection" class="relative overflow-hidden bg-black border border-slate-800 shadow-2xl transition-all duration-200">
+        <video id="liveVideo" autoplay playsinline muted class="w-full h-full object-contain bg-black"></video>
+        <canvas id="livePoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-10"></canvas>
+
+        <button
+          id="flipCameraCornerBtn"
+          type="button"
+          title="Ön / Arka Kamera Değiştir"
+          aria-label="Ön / Arka Kamera Değiştir"
+          class="absolute top-3 left-3 z-20 w-9 h-9 rounded-full bg-black/65 border border-white/20 text-slate-100 hover:bg-black/85 active:scale-95 transition flex items-center justify-center backdrop-blur-[2px]"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16l-4-4m0 0l4-4m-4 4h18m-4 4l4 4m0 0l-4 4m4-4H3" />
+          </svg>
+        </button>
+
+        <div class="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+          <button
+            id="orientationOverlayBtn"
+            type="button"
+            aria-pressed="true"
+            class="px-2.5 py-1 rounded-full bg-cyan-950/85 border border-cyan-400/70 text-[10px] font-extrabold text-cyan-200 hover:bg-cyan-900/90 active:scale-95 transition backdrop-blur-[2px]"
+          >
+            <span id="overlayModeLabel">Yatay</span>
+          </button>
+
+          <button
+            id="liveAnalyzeToggleBtn"
+            type="button"
+            aria-pressed="true"
+            class="hidden px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-[10px] font-bold text-slate-200/85 hover:bg-black/75 active:scale-95 transition flex items-center gap-1.5 backdrop-blur-[2px]"
+          >
+            <span id="liveAnalyzeDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+            <span id="liveAnalyzeLabel">Analiz: Açık</span>
+          </button>
+        </div>
+
+        <div id="flashOverlay" class="pointer-events-none hidden absolute inset-0 bg-white z-30"></div>
+        <div id="setFlashOverlay" class="pointer-events-none hidden absolute inset-0 bg-amber-400 z-20"></div>
+
+        <div id="cameraPlaceholder" class="absolute inset-0 bg-[#151c28]/95 flex flex-col items-center justify-center p-4 text-center z-10">
+          <span id="modeBadge" class="mb-2 px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">
+            Yatay Mod · Sadece Ses
+          </span>
+          <p id="placeholderTitle" class="text-sm font-bold text-white mb-0.5">Kamera Hazır Değil</p>
+          <p id="placeholderDesc" class="text-[11px] text-slate-400 mb-3 max-w-[340px]">
+            Telefonu yan tutarak tam ekran çekim yapabilir veya aşağı kaydırıp kontrolleri kullanabilirsin.
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <button id="startCameraBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black tracking-wide active:scale-95 transition shadow-lg">
+              Kamerayı Başlat
+            </button>
+            <button id="uploadGalleryBtn" type="button" class="px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 text-xs font-black tracking-wide active:scale-95 transition">
+              Galeriden Yükle
+            </button>
+          </div>
+        </div>
+
+        <div id="countdownOverlay" class="hidden pointer-events-none absolute inset-0 bg-black/60 backdrop-blur-[1px] flex flex-col items-center justify-center z-20 px-4 text-center">
+          <span id="countdownStatusBadge" class="px-4 py-1 rounded-full bg-slate-900/90 border border-slate-600 text-slate-100 text-xs font-black uppercase tracking-widest mb-1">Hazırlık: 7</span>
+          <div id="countdownNumber" class="text-6xl font-black text-white tabular-nums">7</div>
+          <div id="holdIndicator" class="hidden flex flex-col items-center gap-2 mt-1">
+            <div class="w-14 h-14 rounded-full border-4 border-amber-400 bg-amber-500/20 flex items-center justify-center hold-pulse">
+              <div class="w-3.5 h-3.5 rounded-full bg-amber-300"></div>
+            </div>
+            <p class="text-xs font-bold text-amber-200 tracking-wide">Silah sesini bekle...</p>
+          </div>
+        </div>
+
+        <div id="recordingOverlay" class="hidden pointer-events-none absolute top-3 left-14 right-32 flex items-center justify-between z-20">
+          <div id="recBadge" class="flex items-center gap-2 px-3 py-1 rounded-full bg-red-600/95 text-white text-xs font-black tracking-wide shadow-lg">
+            <span class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span>
+            <span id="recBadgeText">KAYIT</span>
+          </div>
+          <div class="px-3 py-1 rounded-full bg-black/75 border border-white/15 text-white text-xs font-extrabold tabular-nums">
+            <span id="recordTimeLeft">3.0</span> sn
+          </div>
+        </div>
+
+        <div id="recordProgressWrap" class="hidden pointer-events-none absolute bottom-0 left-0 right-0 h-1.5 bg-slate-800/90 z-20">
+          <div id="recordProgressBar" class="h-full bg-red-500 transition-[width] duration-75 ease-linear" style="width: 0%;"></div>
+        </div>
+      </section>
+
+      <section id="controlsSection" class="flex flex-col gap-2.5">
+        <button id="startBtn" type="button" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-400 text-slate-950 font-black text-lg tracking-wider uppercase shadow-lg active:scale-[0.98] transition">
+          ▶ BAŞLAT
+        </button>
+        <button id="stopBtn" type="button" class="hidden w-full py-4 rounded-2xl bg-red-600 text-white font-black text-lg tracking-wider uppercase shadow-lg active:scale-[0.98] transition">
+          ■ DURDUR
+        </button>
+
+        <button id="uploadGalleryToolbarBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#151c28] border border-cyan-500/40 text-cyan-200 font-bold text-xs tracking-wide active:scale-[0.99] transition">
+          Galeriden Video Yükle (Analiz Et)
+        </button>
+
+        <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 grid grid-cols-2 gap-3">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-bold text-slate-300">Hazırlık (Sessiz)</span>
+              <span id="prepVal" class="text-xs font-black text-emerald-400 tabular-nums">7 sn</span>
+            </div>
+            <input id="prepInput" type="range" min="3" max="15" value="7" step="1" class="w-full" />
           </div>
           <div>
-            <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-            <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.47 • 01.01</p>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-bold text-slate-300">Kayıt Süresi</span>
+              <span id="recordVal" class="text-xs font-black text-cyan-400 tabular-nums">3 sn</span>
+            </div>
+            <input id="recordInput" type="range" min="1" max="8" value="3" step="1" class="w-full" />
           </div>
         </div>
-      </header>
 
-      <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#151c28] border border-slate-800 text-[11px]">
-        <div class="flex items-center gap-1.5 text-slate-300">
-          <span id="audioDot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
-          <span id="audioStateText">Ses: Hazır</span>
+        <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold text-white block">Rastgele Bekleme Penceresi</span>
+              <span class="text-[11px] text-slate-400">DİKKAT komutu sonrası sessiz bekleme</span>
+            </div>
+            <button id="randomToggleBtn" type="button" aria-pressed="true" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold border border-emerald-500 bg-emerald-500/20 text-emerald-300">AÇIK</button>
+          </div>
+          <div id="randomWindowControls" class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-800">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-semibold text-slate-400">Min Bekleme</span>
+                <span id="minDelayVal" class="text-xs font-extrabold text-amber-400 tabular-nums">2.0 sn</span>
+              </div>
+              <input id="minDelayInput" type="range" min="1.0" max="4.0" value="2.0" step="0.1" class="w-full amber-slider" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-semibold text-slate-400">Max Bekleme</span>
+                <span id="maxDelayVal" class="text-xs font-extrabold text-amber-400 tabular-nums">3.0 sn</span>
+              </div>
+              <input id="maxDelayInput" type="range" min="1.5" max="5.0" value="3.0" step="0.1" class="w-full amber-slider" />
+            </div>
+          </div>
         </div>
-        <div class="flex items-center gap-1.5 text-slate-300">
-          <span id="cameraDot" class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span>
-          <span id="cameraStateText">Sadece Ses Modu</span>
-        </div>
-      </div>
 
-      <div id="toastBox" class="hidden rounded-2xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-xs font-semibold text-slate-100 flex items-start justify-between gap-2 shadow-lg">
-        <span id="toastText">Bilgi</span>
-        <button id="dismissToastBtn" type="button" class="text-slate-300 hover:text-white font-bold text-base leading-none px-1">&times;</button>
-      </div>
+        <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-200">Dikkat Komutu</span>
+            <button id="testSetSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-300">Dikkat Sesi Test</button>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button type="button" data-setmode="hazir" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-amber-500 bg-amber-500/20 text-amber-300">DİKKAT</button>
+            <button type="button" data-setmode="set" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">SET</button>
+            <button type="button" data-setmode="beep" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Bip</button>
+            <button type="button" data-setmode="off" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Kapalı</button>
+          </div>
+          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses motoru hazır</p>
+        </div>
+
+        <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-200">Çıkış Sesi</span>
+            <button id="testSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-[11px] font-bold text-emerald-300">Sesi Test Et</button>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-sound="gunshot" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300">Silah</button>
+            <button type="button" data-sound="whistle" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Düdük</button>
+            <button type="button" data-sound="beep" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Bip</button>
+          </div>
+        </div>
+      </section>
     </div>
-
-    <input id="galleryVideoInput" type="file" accept="video/*" class="hidden" />
-
-    <section id="viewportSection" class="relative overflow-hidden bg-black border border-slate-800 shadow-2xl transition-all duration-200">
-      <video id="liveVideo" autoplay playsinline muted class="w-full h-full object-contain bg-black"></video>
-      <canvas id="livePoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-10"></canvas>
-
-      <button
-        id="flipCameraCornerBtn"
-        type="button"
-        title="Ön / Arka Kamera Değiştir"
-        aria-label="Ön / Arka Kamera Değiştir"
-        class="absolute top-3 left-3 z-20 w-9 h-9 rounded-full bg-black/65 border border-white/20 text-slate-100 hover:bg-black/85 active:scale-95 transition flex items-center justify-center backdrop-blur-[2px]"
-      >
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M7 16l-4-4m0 0l4-4m-4 4h18m-4 4l4 4m0 0l-4 4m4-4H3" />
-        </svg>
-      </button>
-
-      <div class="absolute top-3 right-3 z-20 flex items-center gap-1.5">
-        <button
-          id="orientationOverlayBtn"
-          type="button"
-          aria-pressed="true"
-          class="px-2.5 py-1 rounded-full bg-cyan-950/85 border border-cyan-400/70 text-[10px] font-extrabold text-cyan-200 hover:bg-cyan-900/90 active:scale-95 transition backdrop-blur-[2px]"
-        >
-          <span id="overlayModeLabel">Yatay</span>
-        </button>
-
-        <button
-          id="liveAnalyzeToggleBtn"
-          type="button"
-          aria-pressed="true"
-          class="hidden px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-[10px] font-bold text-slate-200/85 hover:bg-black/75 active:scale-95 transition flex items-center gap-1.5 backdrop-blur-[2px]"
-        >
-          <span id="liveAnalyzeDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
-          <span id="liveAnalyzeLabel">Analiz: Açık</span>
-        </button>
-      </div>
-
-      <div id="flashOverlay" class="pointer-events-none hidden absolute inset-0 bg-white z-30"></div>
-      <div id="setFlashOverlay" class="pointer-events-none hidden absolute inset-0 bg-amber-400 z-20"></div>
-
-      <div id="cameraPlaceholder" class="absolute inset-0 bg-[#151c28]/95 flex flex-col items-center justify-center p-4 text-center z-10">
-        <span id="modeBadge" class="mb-2 px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">
-          Yatay Mod · Sadece Ses
-        </span>
-        <p id="placeholderTitle" class="text-sm font-bold text-white mb-0.5">Kamera Hazır Değil</p>
-        <p id="placeholderDesc" class="text-[11px] text-slate-400 mb-3 max-w-[340px]">
-          Telefonu yan tutarak tam ekran çekim yapabilir veya aşağı kaydırıp kontrolleri kullanabilirsin.
-        </p>
-        <div class="flex flex-wrap items-center justify-center gap-2">
-          <button id="startCameraBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black tracking-wide active:scale-95 transition shadow-lg">
-            Kamerayı Başlat
-          </button>
-          <button id="uploadGalleryBtn" type="button" class="px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 text-xs font-black tracking-wide active:scale-95 transition">
-            Galeriden Yükle
-          </button>
-        </div>
-      </div>
-
-      <div id="countdownOverlay" class="hidden pointer-events-none absolute inset-0 bg-black/60 backdrop-blur-[1px] flex flex-col items-center justify-center z-20 px-4 text-center">
-        <span id="countdownStatusBadge" class="px-4 py-1 rounded-full bg-slate-900/90 border border-slate-600 text-slate-100 text-xs font-black uppercase tracking-widest mb-1">Hazırlık: 7</span>
-        <div id="countdownNumber" class="text-6xl font-black text-white tabular-nums">7</div>
-        <div id="holdIndicator" class="hidden flex flex-col items-center gap-2 mt-1">
-          <div class="w-14 h-14 rounded-full border-4 border-amber-400 bg-amber-500/20 flex items-center justify-center hold-pulse">
-            <div class="w-3.5 h-3.5 rounded-full bg-amber-300"></div>
-          </div>
-          <p class="text-xs font-bold text-amber-200 tracking-wide">Silah sesini bekle...</p>
-        </div>
-      </div>
-
-      <div id="recordingOverlay" class="hidden pointer-events-none absolute top-3 left-14 right-32 flex items-center justify-between z-20">
-        <div id="recBadge" class="flex items-center gap-2 px-3 py-1 rounded-full bg-red-600/95 text-white text-xs font-black tracking-wide shadow-lg">
-          <span class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span>
-          <span id="recBadgeText">KAYIT</span>
-        </div>
-        <div class="px-3 py-1 rounded-full bg-black/75 border border-white/15 text-white text-xs font-extrabold tabular-nums">
-          <span id="recordTimeLeft">3.0</span> sn
-        </div>
-      </div>
-
-      <div id="recordProgressWrap" class="hidden pointer-events-none absolute bottom-0 left-0 right-0 h-1.5 bg-slate-800/90 z-20">
-        <div id="recordProgressBar" class="h-full bg-red-500 transition-[width] duration-75 ease-linear" style="width: 0%;"></div>
-      </div>
-    </section>
-
-    <section id="controlsSection" class="flex flex-col gap-2.5">
-      <button id="startBtn" type="button" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-400 text-slate-950 font-black text-lg tracking-wider uppercase shadow-lg active:scale-[0.98] transition">
-        ▶ BAŞLAT
-      </button>
-      <button id="stopBtn" type="button" class="hidden w-full py-4 rounded-2xl bg-red-600 text-white font-black text-lg tracking-wider uppercase shadow-lg active:scale-[0.98] transition">
-        ■ DURDUR
-      </button>
-
-      <button id="uploadGalleryToolbarBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#151c28] border border-cyan-500/40 text-cyan-200 font-bold text-xs tracking-wide active:scale-[0.99] transition">
-        Galeriden Video Yükle (Analiz Et)
-      </button>
-
-      <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 grid grid-cols-2 gap-3">
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[11px] font-bold text-slate-300">Hazırlık (Sessiz)</span>
-            <span id="prepVal" class="text-xs font-black text-emerald-400 tabular-nums">7 sn</span>
-          </div>
-          <input id="prepInput" type="range" min="3" max="15" value="7" step="1" class="w-full" />
-        </div>
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[11px] font-bold text-slate-300">Kayıt Süresi</span>
-            <span id="recordVal" class="text-xs font-black text-cyan-400 tabular-nums">3 sn</span>
-          </div>
-          <input id="recordInput" type="range" min="1" max="8" value="3" step="1" class="w-full" />
-        </div>
-      </div>
-
-      <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <span class="text-xs font-bold text-white block">Rastgele Bekleme Penceresi</span>
-            <span class="text-[11px] text-slate-400">DİKKAT komutu sonrası sessiz bekleme</span>
-          </div>
-          <button id="randomToggleBtn" type="button" aria-pressed="true" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold border border-emerald-500 bg-emerald-500/20 text-emerald-300">AÇIK</button>
-        </div>
-        <div id="randomWindowControls" class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-800">
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-[11px] font-semibold text-slate-400">Min Bekleme</span>
-              <span id="minDelayVal" class="text-xs font-extrabold text-amber-400 tabular-nums">2.0 sn</span>
-            </div>
-            <input id="minDelayInput" type="range" min="1.0" max="4.0" value="2.0" step="0.1" class="w-full amber-slider" />
-          </div>
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-[11px] font-semibold text-slate-400">Max Bekleme</span>
-              <span id="maxDelayVal" class="text-xs font-extrabold text-amber-400 tabular-nums">3.0 sn</span>
-            </div>
-            <input id="maxDelayInput" type="range" min="1.5" max="5.0" value="3.0" step="0.1" class="w-full amber-slider" />
-          </div>
-        </div>
-      </div>
-
-      <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-200">Dikkat Komutu</span>
-          <button id="testSetSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-300">Dikkat Sesi Test</button>
-        </div>
-        <div class="grid grid-cols-4 gap-1.5">
-          <button type="button" data-setmode="hazir" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-amber-500 bg-amber-500/20 text-amber-300">DİKKAT</button>
-          <button type="button" data-setmode="set" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">SET</button>
-          <button type="button" data-setmode="beep" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Bip</button>
-          <button type="button" data-setmode="off" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Kapalı</button>
-        </div>
-        <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses motoru hazır</p>
-      </div>
-
-      <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-200">Çıkış Sesi</span>
-          <button id="testSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-[11px] font-bold text-emerald-300">Sesi Test Et</button>
-        </div>
-        <div class="grid grid-cols-3 gap-1.5">
-          <button type="button" data-sound="gunshot" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300">Silah</button>
-          <button type="button" data-sound="whistle" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Düdük</button>
-          <button type="button" data-sound="beep" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Bip</button>
-        </div>
-      </div>
-    </section>
   </div>
 
   <div id="fullscreenReplayModal" role="dialog" aria-modal="true" aria-label="Ağır Çekim Tekrar">
@@ -476,6 +489,8 @@
       function toggleOrientationMode() {
         state.landscapeMode = !state.landscapeMode;
         syncOrientationUI();
+        const host = byId('landscapeScrollHost');
+        if (host) host.scrollTop = 0;
         updatePhaseUI();
         resetStep1Tracker();
         tryLockDeviceOrientation(state.landscapeMode ? 'landscape' : 'portrait');
