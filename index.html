@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Sprint Çıkış Asistanı</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -60,7 +60,7 @@
       border-radius: 24px;
     }
 
-    /* Yatay Mod: Dis sarici kaydirilir, ic sahne +90deg doner */
+    /* Yatay Mod: +90deg cevirili sahne, kaydirma JS ile eksen-dogru */
     body.mode-landscape {
       overflow: hidden;
       width: var(--vw);
@@ -72,18 +72,19 @@
       position: relative;
       width: 100%;
       height: 100%;
+      overflow: hidden;
+    }
+    body.mode-landscape #rotatableStage {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: var(--vh);
+      height: var(--vw);
+      transform: translate(-50%, -50%) rotate(90deg);
+      transform-origin: center center;
       overflow-y: auto;
       overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
-      touch-action: pan-y;
-    }
-    body.mode-landscape #rotatableStage {
-      position: relative;
-      width: var(--vh);
-      min-height: var(--vw);
-      margin: calc((var(--vw) - var(--vh)) / 2) auto;
-      transform: rotate(90deg);
-      transform-origin: center center;
       padding: 10px 14px 64px 14px;
       display: flex;
       flex-direction: column;
@@ -178,7 +179,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.48 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.49 • 01.01</p>
             </div>
           </div>
         </header>
@@ -489,11 +490,39 @@
       function toggleOrientationMode() {
         state.landscapeMode = !state.landscapeMode;
         syncOrientationUI();
-        const host = byId('landscapeScrollHost');
-        if (host) host.scrollTop = 0;
+        const stage = byId('rotatableStage');
+        if (stage) stage.scrollTop = 0;
         updatePhaseUI();
         resetStep1Tracker();
         tryLockDeviceOrientation(state.landscapeMode ? 'landscape' : 'portrait');
+      }
+
+      function setupLandscapeTouchScroll() {
+        const stage = byId('rotatableStage');
+        if (!stage) return;
+        let lastY = null;
+        let draggingRange = false;
+
+        stage.addEventListener('touchstart', (e) => {
+          if (!state.landscapeMode) return;
+          if (e.touches.length > 1) { lastY = null; return; }
+          const t = e.target;
+          draggingRange = Boolean(t && t.tagName === 'INPUT' && t.type === 'range');
+          lastY = e.touches[0].clientY;
+        }, { passive: true });
+
+        stage.addEventListener('touchmove', (e) => {
+          if (!state.landscapeMode) return;
+          if (e.touches.length > 1) { e.preventDefault(); return; }
+          if (draggingRange || lastY === null) return;
+          const y = e.touches[0].clientY;
+          const dy = y - lastY;
+          lastY = y;
+          stage.scrollTop -= dy;
+          e.preventDefault();
+        }, { passive: false });
+
+        stage.addEventListener('touchend', () => { lastY = null; draggingRange = false; }, { passive: true });
       }
 
       function rotatePtToScene(pt, rollDeg) {
@@ -1035,6 +1064,7 @@
         byId('modalScrubber').oninput = (e) => { clearFreeze(); if (rv.duration > 0) rv.currentTime = (Number(e.target.value) / 100) * rv.duration; };
       }
 
+      setupLandscapeTouchScroll();
       syncOrientationUI(); syncAnalyzeUI(); updatePhaseUI();
     })();
   </script>
