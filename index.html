@@ -93,7 +93,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.70 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.71 • 01.01</p>
             </div>
           </div>
         </header>
@@ -248,7 +248,7 @@
             <button type="button" data-voice="female" class="voice-opt py-2.5 rounded-xl text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300">Kadın</button>
             <button type="button" data-voice="male" class="voice-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Erkek</button>
           </div>
-          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses: Kadın "Dikkat" (Web Audio)</p>
+          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses: Kadın · TTS / Temiz Çift Ton</p>
         </div>
 
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
@@ -448,62 +448,65 @@
         boom.connect(boG); boG.connect(clipper); boom.start(now); boom.stop(now + cfg.boomMs + 0.03);
       }
 
-      // Dosyasız, doğrudan Web Audio üzerinden Kadın / Erkek "Dikkat" komut sesi
-      function playCommandVoice() {
-        ensureAudio();
+      // Temiz, kısa çift darbe (TTS yoksa böğürme/formant yerine net hakem sinyali)
+      function playCleanCommandChime(isFemale) {
         if (!audioCtx) return;
         const now = audioCtx.currentTime;
+        const freqs = isFemale ? [980, 1240] : [540, 680];
+        freqs.forEach((f, i) => {
+          const t0 = now + i * 0.11;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, t0);
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.linearRampToValueAtTime(0.55, t0 + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.085);
+          osc.connect(gain);
+          connectAudioOut(gain);
+          osc.start(t0);
+          osc.stop(t0 + 0.095);
+        });
+      }
+
+      function playCommandVoice() {
+        ensureAudio();
         const isFemale = state.attentionVoice === 'female';
         const status = byId('voiceStatusText');
+        let spoke = false;
 
-        // İki heceli ("Dik-kat") ses zarfı: Kadın daha ince/parlak, Erkek daha kalın/tok
-        const syllables = isFemale
-          ? [
-              { offset: 0.00, dur: 0.11, fStart: 560, fEnd: 920, formant: 2350, gain: 0.72 },
-              { offset: 0.14, dur: 0.19, fStart: 640, fEnd: 1080, formant: 2650, gain: 0.82 }
-            ]
-          : [
-              { offset: 0.00, dur: 0.12, fStart: 240, fEnd: 380, formant: 1150, gain: 0.82 },
-              { offset: 0.15, dur: 0.21, fStart: 270, fEnd: 440, formant: 1320, gain: 0.92 }
-            ];
+        try {
+          if ('speechSynthesis' in window) {
+            const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+            const trVoices = voices.filter((v) => /tr/i.test(v.lang || ''));
+            if (trVoices.length > 0) {
+              const picked = trVoices.find((v) =>
+                isFemale ? /female|kadın|yelda|seda|emel|filiz/i.test(v.name)
+                         : /male|erkek|ahmet|cem|kerem|tolga/i.test(v.name)
+              ) || trVoices[0];
+              const u = new SpeechSynthesisUtterance('Dikkat!');
+              u.voice = picked;
+              u.lang = 'tr-TR';
+              u.pitch = isFemale ? 1.22 : 0.85;
+              u.rate = 1.05;
+              u.volume = 1.0;
+              u.onstart = () => { spoke = true; };
+              window.speechSynthesis.cancel();
+              window.speechSynthesis.speak(u);
+              if (status) status.textContent = 'Ses: ' + (isFemale ? 'Kadın' : 'Erkek') + ' · Türkçe TTS';
+              setTimeout(() => {
+                if (!spoke && !window.speechSynthesis.speaking) {
+                  playCleanCommandChime(isFemale);
+                  if (status) status.textContent = 'Ses: ' + (isFemale ? 'Kadın' : 'Erkek') + ' · Temiz Çift Ton';
+                }
+              }, 220);
+              return;
+            }
+          }
+        } catch (_) {}
 
-        syllables.forEach((s) => {
-          const t0 = now + s.offset;
-          const osc = audioCtx.createOscillator();
-          const osc2 = audioCtx.createOscillator();
-          const bp = audioCtx.createBiquadFilter();
-          const gain = audioCtx.createGain();
-
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(s.fStart, t0);
-          osc.frequency.exponentialRampToValueAtTime(s.fEnd, t0 + s.dur);
-
-          osc2.type = 'triangle';
-          osc2.frequency.setValueAtTime(s.fStart * 1.5, t0);
-          osc2.frequency.exponentialRampToValueAtTime(s.fEnd * 1.5, t0 + s.dur);
-
-          bp.type = 'bandpass';
-          bp.frequency.setValueAtTime(s.formant, t0);
-          bp.Q.setValueAtTime(2.2, t0);
-
-          gain.gain.setValueAtTime(0.001, t0);
-          gain.gain.linearRampToValueAtTime(s.gain, t0 + 0.018);
-          gain.gain.exponentialRampToValueAtTime(0.001, t0 + s.dur);
-
-          osc.connect(bp);
-          osc2.connect(bp);
-          bp.connect(gain);
-          connectAudioOut(gain);
-
-          osc.start(t0);
-          osc2.start(t0);
-          osc.stop(t0 + s.dur + 0.02);
-          osc2.stop(t0 + s.dur + 0.02);
-        });
-
-        if (status) {
-          status.textContent = isFemale ? 'Ses: Kadın "Dikkat" (Web Audio)' : 'Ses: Erkek "Dikkat" (Web Audio)';
-        }
+        playCleanCommandChime(isFemale);
+        if (status) status.textContent = 'Ses: ' + (isFemale ? 'Kadın' : 'Erkek') + ' · Temiz Çift Ton';
       }
 
       function playExitSound() {
