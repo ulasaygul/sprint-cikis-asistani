@@ -93,7 +93,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.75 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.76 • 01.01</p>
             </div>
           </div>
         </header>
@@ -241,14 +241,14 @@
 
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-slate-200">Dikkat Komutu</span>
+            <span class="text-xs font-bold text-slate-200">Dikkat Komutu (Hazır)</span>
             <button id="testSetSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-300">TTS Test</button>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" data-setmode="hazir" class="setmode-opt py-2.5 rounded-xl text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300">Hazır</button>
-            <button type="button" data-setmode="set" class="setmode-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Set</button>
+            <button type="button" data-setmode="female" class="setmode-opt py-2.5 rounded-xl text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300">Kadın</button>
+            <button type="button" data-setmode="male" class="setmode-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Erkek</button>
           </div>
-          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses motoru hazır · Güvenli TTS</p>
+          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses motoru hazır · Hazır (Kadın)</p>
         </div>
 
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
@@ -328,7 +328,7 @@
 
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
-        soundType: 'gunshot', setCommandMode: 'hazir',
+        soundType: 'gunshot', setCommandMode: 'female',
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         cameraLagMs: 280,
@@ -457,13 +457,26 @@
         osc1.connect(g); osc2.connect(g); g.connect(shaper); osc1.start(now); osc2.start(now); osc1.stop(now + 0.12); osc2.stop(now + 0.12);
       }
 
+      function pickVoiceByGender(voices, gender) {
+        if (!voices || !voices.length) return null;
+        const femaleRe = /female|woman|yelda|emel|seda|zeynep|ayse|ayşe|samantha|victoria|karen|moira|zira|aria|jenny|ava/i;
+        const maleRe = /male|man|ahmet|mehmet|emre|kerem|murat|alex|daniel|fred|jorge|david|guy|ryan|thomas/i;
+        const trVoices = voices.filter((v) => /tr/i.test(v.lang || ''));
+        const pool = trVoices.length ? trVoices : voices;
+        if (gender === 'male') {
+          return pool.find((v) => maleRe.test(v.name || '')) || voices.find((v) => maleRe.test(v.name || '')) || pool[0];
+        }
+        return pool.find((v) => femaleRe.test(v.name || '')) || voices.find((v) => femaleRe.test(v.name || '')) || pool[0];
+      }
+
       function speakCommandSafe() {
         ensureAudio();
-        const isSet = state.setCommandMode === 'set';
-        const text = isSet ? 'SET!' : 'HAZIR!';
+        const isMale = state.setCommandMode === 'male';
+        const genderLabel = isMale ? 'Erkek' : 'Kadın';
+        const text = 'HAZIR!';
         const status = byId('voiceStatusText');
         if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
-          if (status) status.textContent = 'Komut: ' + text + ' · TTS desteklenmiyor';
+          if (status) status.textContent = 'Komut: ' + text + ' (' + genderLabel + ') · TTS desteklenmiyor';
           return;
         }
         clearTimeout(ttsTimer);
@@ -476,17 +489,15 @@
         ttsTimer = setTimeout(() => {
           try {
             const u = new SpeechSynthesisUtterance(text);
-            u.lang = isSet ? 'en-US' : 'tr-TR';
+            u.lang = 'tr-TR';
             u.volume = 1.0;
-            u.rate = 1.2;
-            u.pitch = 1.15;
+            u.rate = isMale ? 1.15 : 1.25;
+            u.pitch = isMale ? 0.78 : 1.32;
             const voices = typeof synth.getVoices === 'function' ? synth.getVoices() : [];
-            const trVoice = voices.find((v) => /tr/i.test(v.lang || ''));
-            const enVoice = voices.find((v) => /en/i.test(v.lang || ''));
-            if (isSet && enVoice) u.voice = enVoice;
-            else if (!isSet && trVoice) u.voice = trVoice;
-            u.onstart = () => { if (status) status.textContent = 'Komut okunuyor: ' + text; };
-            u.onend = () => { if (status) status.textContent = 'Komut: ' + text + ' · TTS OK'; };
+            const chosen = pickVoiceByGender(voices, isMale ? 'male' : 'female');
+            if (chosen) u.voice = chosen;
+            u.onstart = () => { if (status) status.textContent = 'Komut okunuyor: ' + text + ' (' + genderLabel + ')'; };
+            u.onend = () => { if (status) status.textContent = 'Komut: ' + text + ' (' + genderLabel + ') · TTS OK'; };
             u.onerror = (ev) => {
               if (status) status.textContent = 'TTS hatası (' + (ev && ev.error ? ev.error : 'sessiz') + ')';
             };
@@ -866,7 +877,7 @@
           if (rem > 0) { byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem; byId('countdownNumber').textContent = String(rem); }
           else {
             clearInterval(prepTimer); byId('countdownNumber').classList.add('hidden'); byId('holdIndicator').classList.remove('hidden');
-            byId('countdownStatusBadge').textContent = state.setCommandMode === 'set' ? 'SET' : 'HAZIR';
+            byId('countdownStatusBadge').textContent = 'HAZIR';
             playCommandVoice(); triggerFlash('setFlashOverlay', 'set-flash-active', 350);
             const delayMs = state.randomEnabled ? Math.floor((state.minRandomDelay + Math.random() * Math.max(0, state.maxRandomDelay - state.minRandomDelay)) * 1000) : 500;
             state.lastHoldDurationSec = delayMs / 1000;
@@ -952,7 +963,11 @@
       byId('minDelayInput').oninput = (e) => { state.minRandomDelay = Number(e.target.value); byId('minDelayVal').textContent = state.minRandomDelay.toFixed(1) + ' sn'; };
       byId('maxDelayInput').oninput = (e) => { state.maxRandomDelay = Number(e.target.value); byId('maxDelayVal').textContent = state.maxRandomDelay.toFixed(1) + ' sn'; };
       byId('randomToggleBtn').onclick = () => { state.randomEnabled = !state.randomEnabled; byId('randomToggleBtn').textContent = state.randomEnabled ? 'AÇIK' : 'KAPALI'; byId('randomWindowControls').classList.toggle('opacity-40', !state.randomEnabled); };
-      document.querySelectorAll('.setmode-opt').forEach((b) => b.onclick = () => { state.setCommandMode = b.dataset.setmode; document.querySelectorAll('.setmode-opt').forEach((x) => x.className = x === b ? 'setmode-opt py-2.5 rounded-xl text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300' : 'setmode-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300'); playCommandVoice(); });
+      document.querySelectorAll('.setmode-opt').forEach((b) => b.onclick = () => {
+        state.setCommandMode = b.dataset.setmode;
+        document.querySelectorAll('.setmode-opt').forEach((x) => x.className = x === b ? 'setmode-opt py-2.5 rounded-xl text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300' : 'setmode-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
+        playCommandVoice();
+      });
       document.querySelectorAll('.sound-opt').forEach((b) => b.onclick = () => { state.soundType = b.dataset.sound; document.querySelectorAll('.sound-opt').forEach((x) => x.className = x === b ? 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300' : 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300'); playExitSound(); });
       document.querySelectorAll('.modal-speed-opt').forEach((b) => b.onclick = () => { state.playbackSpeed = Number(b.dataset.modalSpeed); if (byId('replayVideo')) byId('replayVideo').playbackRate = state.playbackSpeed; if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x'; document.querySelectorAll('.modal-speed-opt').forEach((x) => x.className = Number(x.dataset.modalSpeed) === state.playbackSpeed ? 'modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-emerald-400 bg-emerald-500/25 text-emerald-300' : 'modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-white/15 bg-white/5 text-slate-300'); });
 
