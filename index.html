@@ -93,7 +93,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.78 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.79 • 01.01</p>
             </div>
           </div>
         </header>
@@ -241,7 +241,7 @@
 
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-slate-200">Dikkat Komutu (Kalın Hazır)</span>
+            <span class="text-xs font-bold text-slate-200">Dikkat Komutu (TTS Hazır)</span>
             <button id="testSetSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-300">Ses Test</button>
           </div>
           <div class="grid grid-cols-3 gap-1.5">
@@ -249,7 +249,7 @@
             <button type="button" data-setmode="firm" class="setmode-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Sert</button>
             <button type="button" data-setmode="angry" class="setmode-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Sinirli</button>
           </div>
-          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses motoru hazır · Hazır (Yumuşak)</p>
+          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">TTS hazır · Hazır (Yumuşak)</p>
         </div>
 
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
@@ -328,9 +328,9 @@
       const TOL_GREEN = 10, TOL_YELLOW = 20, TARGET_EXT_DEG = 180, TARGET_GROUND_DEG = 45, FREEZE_DURATION_SEC = 2.0;
 
       const VOICE_PRESETS = {
-        soft:  { label: 'Yumuşak', pitch: 0.78, rate: 1.02, volume: 0.92, baseHz: 118, cutoffHz: 920,  drive: 0.85 },
-        firm:  { label: 'Sert',    pitch: 0.66, rate: 1.18, volume: 1.0,  baseHz: 106, cutoffHz: 1250, drive: 1.15 },
-        angry: { label: 'Sinirli', pitch: 0.56, rate: 1.32, volume: 1.0,  baseHz: 98,  cutoffHz: 1650, drive: 1.38 }
+        soft:  { label: 'Yumuşak', pitch: 0.82, rate: 0.98, volume: 0.95 },
+        firm:  { label: 'Sert',    pitch: 0.68, rate: 1.15, volume: 1.0 },
+        angry: { label: 'Sinirli', pitch: 0.56, rate: 1.30, volume: 1.0 }
       };
 
       const state = {
@@ -484,52 +484,24 @@
         }
       }
 
-      // Boğuk testere/sub uğultusu yerine daha temiz, kısa ve anlaşılır kalın komut zarfı (fallback)
-      function playCleanDeepHazir(preset) {
-        ensureAudio(); if (!audioCtx) return;
-        const now = audioCtx.currentTime;
-        const status = byId('voiceStatusText');
-        if (status) status.textContent = 'Komut okunuyor: HAZIR! (' + preset.label + ')';
-
-        const dur = preset.label === 'Sinirli' ? 0.28 : (preset.label === 'Sert' ? 0.31 : 0.36);
-        const carrier = audioCtx.createOscillator();
-        const harmonic = audioCtx.createOscillator();
-        carrier.type = 'triangle';
-        harmonic.type = 'sine';
-
-        carrier.frequency.setValueAtTime(preset.baseHz, now);
-        carrier.frequency.linearRampToValueAtTime(preset.baseHz * (preset.label === 'Sinirli' ? 1.18 : 1.07), now + dur * 0.35);
-        carrier.frequency.exponentialRampToValueAtTime(preset.baseHz * 0.86, now + dur);
-
-        harmonic.frequency.setValueAtTime(preset.baseHz * 2.0, now);
-        harmonic.frequency.exponentialRampToValueAtTime(preset.baseHz * 1.72, now + dur);
-
-        const bp = audioCtx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(preset.cutoffHz, now);
-        bp.Q.setValueAtTime(preset.label === 'Yumuşak' ? 0.85 : 1.35, now);
-
-        const env = audioCtx.createGain();
-        env.gain.setValueAtTime(0.001, now);
-        env.gain.linearRampToValueAtTime(preset.volume * preset.drive, now + (preset.label === 'Sinirli' ? 0.015 : 0.04));
-        env.gain.setValueAtTime(preset.volume * 0.85, now + dur * 0.55);
-        env.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-        carrier.connect(bp); harmonic.connect(bp);
-        bp.connect(env); connectAudioOut(env);
-
-        carrier.start(now); harmonic.start(now);
-        carrier.stop(now + dur + 0.02); harmonic.stop(now + dur + 0.02);
-        setTimeout(() => { if (status) status.textContent = 'Komut: HAZIR! (' + preset.label + ')'; }, Math.round(dur * 1000) + 40);
+      function pickPreferredTtsVoice(synth) {
+        if (!synth || typeof synth.getVoices !== 'function') return null;
+        const voices = synth.getVoices() || [];
+        if (!voices.length) return null;
+        return voices.find((v) => /^tr/i.test(v.lang || '')) || voices[0] || null;
       }
 
-      function findExplicitMaleVoice(voices) {
-        if (!voices || !voices.length) return null;
-        const maleRe = /\bmale\b|\bman\b|ahmet|mehmet|emre|kerem|murat|alex|daniel|fred|jorge|david|guy|ryan|thomas/i;
-        const femaleRe = /female|woman|yelda|emel|seda|zeynep|ayse|ayşe|samantha|victoria|karen|moira|zira|aria|jenny|ava/i;
-        const trMale = voices.find((v) => /tr/i.test(v.lang || '') && maleRe.test(v.name || '') && !femaleRe.test(v.name || ''));
-        if (trMale) return trMale;
-        return voices.find((v) => maleRe.test(v.name || '') && !femaleRe.test(v.name || '')) || null;
+      function syncVoiceStatusIdle() {
+        const preset = VOICE_PRESETS[state.setCommandMode] || VOICE_PRESETS.soft;
+        const status = byId('voiceStatusText');
+        if (!status) return;
+        const synth = ('speechSynthesis' in window) ? window.speechSynthesis : null;
+        const voice = pickPreferredTtsVoice(synth);
+        if (!synth || typeof SpeechSynthesisUtterance === 'undefined') {
+          status.textContent = 'TTS desteklenmiyor · Hazır (' + preset.label + ')';
+          return;
+        }
+        status.textContent = (voice ? (voice.lang || 'TTS') : 'TTS hazır') + ' · Hazır (' + preset.label + ')';
       }
 
       function speakCommandSafe() {
@@ -539,14 +511,13 @@
         const status = byId('voiceStatusText');
 
         clearTimeout(ttsTimer);
-        const synth = ('speechSynthesis' in window && typeof window.speechSynthesis.getVoices === 'function') ? window.speechSynthesis : null;
-        const maleVoice = synth ? findExplicitMaleVoice(synth.getVoices()) : null;
-
-        if (!maleVoice || typeof SpeechSynthesisUtterance === 'undefined') {
-          playCleanDeepHazir(preset);
+        const synth = ('speechSynthesis' in window && typeof window.speechSynthesis.speak === 'function') ? window.speechSynthesis : null;
+        if (!synth || typeof SpeechSynthesisUtterance === 'undefined') {
+          if (status) status.textContent = 'TTS desteklenmiyor · Hazır (' + preset.label + ')';
           return;
         }
 
+        const voice = pickPreferredTtsVoice(synth);
         try {
           if (synth.paused && typeof synth.resume === 'function') synth.resume();
           synth.cancel();
@@ -555,16 +526,22 @@
         ttsTimer = setTimeout(() => {
           try {
             const u = new SpeechSynthesisUtterance(text);
-            u.voice = maleVoice;
-            u.lang = maleVoice.lang || 'tr-TR';
+            if (voice) {
+              u.voice = voice;
+              u.lang = voice.lang || 'tr-TR';
+            } else {
+              u.lang = 'tr-TR';
+            }
             u.volume = preset.volume;
             u.rate = preset.rate;
             u.pitch = preset.pitch;
             u.onstart = () => { if (status) status.textContent = 'Komut okunuyor: ' + text + ' (' + preset.label + ')'; };
             u.onend = () => { if (status) status.textContent = 'Komut: ' + text + ' (' + preset.label + ') · TTS OK'; };
-            u.onerror = () => playCleanDeepHazir(preset);
+            u.onerror = () => { if (status) status.textContent = 'TTS ses paketi bulunamadı (' + preset.label + ')'; };
             synth.speak(u);
-          } catch (_) { playCleanDeepHazir(preset); }
+          } catch (_) {
+            if (status) status.textContent = 'TTS başlatılamadı (' + preset.label + ')';
+          }
         }, 45);
       }
 
@@ -1045,7 +1022,11 @@
         byId('modalScrubber').oninput = (e) => { clearFreeze(); if (rv.duration > 0) rv.currentTime = (Number(e.target.value) / 100) * rv.duration; };
       }
 
-      syncOrientationUI(); syncAnalyzeUI(); updatePhaseUI();
+      if ('speechSynthesis' in window && typeof window.speechSynthesis.addEventListener === 'function') {
+        window.speechSynthesis.addEventListener('voiceschanged', syncVoiceStatusIdle);
+      }
+
+      syncOrientationUI(); syncAnalyzeUI(); updatePhaseUI(); syncVoiceStatusIdle();
     })();
   </script>
 </body>
