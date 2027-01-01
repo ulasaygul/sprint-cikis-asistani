@@ -12,8 +12,6 @@
   <style>
     :root {
       color-scheme: dark;
-      --vw: 100vw;
-      --vh: 100dvh;
     }
     html, body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -21,50 +19,59 @@
       color: #f1f5f9;
       margin: 0;
       padding: 0;
-      overflow-x: hidden;
-      overflow-y: auto;
-      overscroll-behavior-y: contain;
       -webkit-tap-highlight-color: transparent;
     }
 
     #landscapeScrollHost {
-      position: static;
       width: 100%;
-      height: auto;
-      overflow: visible;
     }
     #rotatableStage {
-      position: static;
       width: 100%;
       max-width: 460px;
-      height: auto;
       margin: 0 auto;
-      padding: 12px 12px 44px 12px;
+      padding: 12px 12px 56px 12px;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      transform: none;
-      overflow: visible;
       box-sizing: border-box;
     }
     #viewportSection {
       width: 100%;
       aspect-ratio: 9 / 16;
-      max-height: 72dvh;
-      min-height: 320px;
+      max-height: 70dvh;
+      min-height: 300px;
       border-radius: 24px;
     }
 
-    /* Yatay modda sadece goruntu ekranindaki butonlar +90deg doner */
-    .overlay-rotatable {
+    /* Kamera degistirme ikonu */
+    #flipCameraCornerBtn {
+      top: 12px;
+      left: 12px;
       transition: transform 0.2s ease;
-      transform-origin: center center;
     }
-    body.mode-landscape .overlay-rotatable {
+    body.mode-landscape #flipCameraCornerBtn {
       transform: rotate(90deg);
     }
-    body.mode-portrait .overlay-rotatable {
-      transform: none;
+
+    /* Sag ust buton grubu: Dikeyde sag ustte yan yana */
+    #topRightControls {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      z-index: 20;
+      transform-origin: top right;
+      transition: transform 0.2s ease, top 0.2s ease, right 0.2s ease, bottom 0.2s ease;
+    }
+    /* Yatayda telefonu +90 cevirdiginde sag ust koseye tam otursun diye */
+    body.mode-landscape #topRightControls {
+      top: auto;
+      bottom: 12px;
+      right: 12px;
+      transform-origin: bottom right;
+      transform: rotate(90deg) translateX(100%);
     }
 
     @keyframes startFlash { 0% { opacity: 0.96; } 100% { opacity: 0; } }
@@ -129,7 +136,7 @@
     #replayPoseCanvas.manual-active { pointer-events: auto; cursor: crosshair; }
   </style>
 </head>
-<body class="min-h-screen mode-portrait">
+<body class="mode-portrait">
   <div id="landscapeScrollHost">
     <div id="rotatableStage">
       <div id="compactHeader" class="flex flex-col gap-2">
@@ -142,7 +149,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.50 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.51 • 01.01</p>
             </div>
           </div>
         </header>
@@ -166,7 +173,7 @@
 
       <input id="galleryVideoInput" type="file" accept="video/*" class="hidden" />
 
-      <section id="viewportSection" class="relative overflow-hidden bg-black border border-slate-800 shadow-2xl transition-all duration-200">
+      <section id="viewportSection" class="relative overflow-hidden bg-black border border-slate-800 shadow-2xl">
         <video id="liveVideo" autoplay playsinline muted class="w-full h-full object-contain bg-black"></video>
         <canvas id="livePoseCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-10"></canvas>
 
@@ -175,19 +182,19 @@
           type="button"
           title="Ön / Arka Kamera Değiştir"
           aria-label="Ön / Arka Kamera Değiştir"
-          class="overlay-rotatable absolute top-3 left-3 z-20 w-9 h-9 rounded-full bg-black/65 border border-white/20 text-slate-100 hover:bg-black/85 active:scale-95 flex items-center justify-center backdrop-blur-[2px]"
+          class="absolute z-20 w-9 h-9 rounded-full bg-black/65 border border-white/20 text-slate-100 hover:bg-black/85 active:scale-95 flex items-center justify-center backdrop-blur-[2px]"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M7 16l-4-4m0 0l4-4m-4 4h18m-4 4l4 4m0 0l-4 4m4-4H3" />
           </svg>
         </button>
 
-        <div class="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+        <div id="topRightControls">
           <button
             id="orientationOverlayBtn"
             type="button"
             aria-pressed="false"
-            class="overlay-rotatable px-2.5 py-1 rounded-full bg-cyan-950/85 border border-cyan-400/70 text-[10px] font-extrabold text-cyan-200 hover:bg-cyan-900/90 active:scale-95 backdrop-blur-[2px]"
+            class="px-2.5 py-1 rounded-full bg-cyan-950/85 border border-cyan-400/70 text-[10px] font-extrabold text-cyan-200 hover:bg-cyan-900/90 active:scale-95 backdrop-blur-[2px] whitespace-nowrap"
           >
             <span id="overlayModeLabel">Dikey</span>
           </button>
@@ -196,7 +203,7 @@
             id="liveAnalyzeToggleBtn"
             type="button"
             aria-pressed="true"
-            class="overlay-rotatable hidden px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-[10px] font-bold text-slate-200/85 hover:bg-black/75 active:scale-95 flex items-center gap-1.5 backdrop-blur-[2px]"
+            class="hidden px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-[10px] font-bold text-slate-200/85 hover:bg-black/75 active:scale-95 flex items-center gap-1.5 backdrop-blur-[2px] whitespace-nowrap"
           >
             <span id="liveAnalyzeDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
             <span id="liveAnalyzeLabel">Analiz: Açık</span>
@@ -438,11 +445,6 @@
         resetStep1Tracker();
       }
 
-      function rotatePtToScene(pt, rollDeg) {
-        if (!pt || !rollDeg) return pt;
-        const x = pt.x - 0.5, y = pt.y - 0.5;
-        return rollDeg === -90 ? { x: -y + 0.5, y: x + 0.5, z: pt.z, visibility: pt.visibility } : pt;
-      }
       function toSceneLandmarks(lm) { return lm; }
 
       function showToast(msg, variant = 'info') {
@@ -785,7 +787,7 @@
         const on = state.poseOverlayEnabled, liveBtn = byId('liveAnalyzeToggleBtn'), modalBtn = byId('modalAnalyzeToggleBtn');
         if (liveBtn) {
           liveBtn.setAttribute('aria-pressed', String(on));
-          liveBtn.className = (mediaStream ? '' : 'hidden ') + 'overlay-rotatable px-2.5 py-1 rounded-full ' + (on ? 'bg-emerald-950/75 border-emerald-400/60 text-emerald-200' : 'bg-black/55 border-white/15 text-slate-300') + ' border text-[10px] font-bold flex items-center gap-1.5 backdrop-blur-[2px]';
+          liveBtn.className = (mediaStream ? '' : 'hidden ') + 'px-2.5 py-1 rounded-full ' + (on ? 'bg-emerald-950/75 border-emerald-400/60 text-emerald-200' : 'bg-black/55 border-white/15 text-slate-300') + ' border text-[10px] font-bold flex items-center gap-1.5 backdrop-blur-[2px] whitespace-nowrap';
           byId('liveAnalyzeDot').className = on ? 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block' : 'w-1.5 h-1.5 rounded-full bg-slate-400 inline-block';
           byId('liveAnalyzeLabel').textContent = on ? 'Analiz: Açık' : 'Analiz: Kapalı';
         }
