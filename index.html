@@ -61,7 +61,7 @@
       transform: rotate(-90deg);
     }
 
-    /* Sag ust buton grubu */
+    /* Sag ust buton grubu: Dikeyde sag ustte yan yana */
     #topRightControls {
       position: absolute;
       top: 12px;
@@ -73,11 +73,12 @@
       transform-origin: top right;
       transition: transform 0.2s ease, top 0.2s ease, right 0.2s ease;
     }
+    /* Yatayda ayni sag ust kosede kalir, iceri/disari kaymaz */
     body.mode-landscape #topRightControls {
       top: 12px;
       right: 12px;
       transform-origin: top right;
-      transform: rotate(-90deg) translateX(-100%);
+      transform: rotate(-90deg);
     }
 
     @keyframes startFlash { 0% { opacity: 0.96; } 100% { opacity: 0; } }
@@ -155,7 +156,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.53 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.54 • 01.01</p>
             </div>
           </div>
         </header>
