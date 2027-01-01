@@ -51,14 +51,23 @@
       transform: rotate(180deg);
     }
 
-    /* Kamera degistirme ikonu */
+    /* Kamera degistirme ikonu: Dikeyde sol ust kose */
     #flipCameraCornerBtn {
       top: 12px;
       left: 12px;
-      transition: transform 0.2s ease;
+      right: auto;
+      bottom: auto;
+      transform-origin: top right;
+      transition: transform 0.2s ease, top 0.2s ease, right 0.2s ease, left 0.2s ease, bottom 0.2s ease;
     }
+    /* Yatayda sag uzun kenarin sol ust kosesi */
     body.mode-landscape #flipCameraCornerBtn {
-      transform: none;
+      top: 12px;
+      right: 12px;
+      left: auto;
+      bottom: auto;
+      transform-origin: top right;
+      transform: rotate(90deg);
     }
 
     /* Sag ust buton grubu: Dikeyde sag ustte yan yana */
@@ -66,25 +75,29 @@
       position: absolute;
       top: 12px;
       right: 12px;
+      left: auto;
+      bottom: auto;
       display: flex;
       flex-direction: row;
       align-items: center;
       justify-content: flex-end;
       gap: 6px;
       z-index: 20;
-      transition: all 0.2s ease;
+      transform-origin: bottom right;
+      transition: transform 0.2s ease, top 0.2s ease, right 0.2s ease, left 0.2s ease, bottom 0.2s ease;
     }
-    /* Yatayda ust uzun kenar boyunca yan yana ve duz */
+    /* Yatayda sag uzun kenarin sag ust kosesi */
     body.mode-landscape #topRightControls {
-      top: 12px;
-      left: 56px;
+      top: auto;
+      left: auto;
+      bottom: 12px;
       right: 12px;
       flex-direction: row;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: flex-end;
       gap: 6px;
-      transform: none;
+      transform-origin: bottom right;
+      transform: rotate(90deg);
     }
 
     @keyframes startFlash { 0% { opacity: 0.96; } 100% { opacity: 0; } }
@@ -162,7 +175,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.56 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.57 • 01.01</p>
             </div>
           </div>
         </header>
