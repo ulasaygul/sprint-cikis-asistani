@@ -93,7 +93,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.67 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.68 • 01.01</p>
             </div>
           </div>
         </header>
@@ -248,23 +248,17 @@
             <button type="button" data-voice="female" class="voice-opt py-2.5 rounded-xl text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300">Kadın</button>
             <button type="button" data-voice="male" class="voice-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Erkek</button>
           </div>
-          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses: Kadın "Dikkat" · Web Audio aktif</p>
+          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses: Kadın "Dikkat!" (Cihaz TTS)</p>
         </div>
 
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-slate-200">Çıkış Sesi</span>
+            <span class="text-xs font-bold text-slate-200">Tabanca Sesi</span>
             <button id="testSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-[11px] font-bold text-emerald-300">Sesi Test Et</button>
           </div>
-          <div class="grid grid-cols-3 gap-1.5">
-            <button type="button" data-sound="gunshot" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300">Silah</button>
-            <button type="button" data-sound="whistle" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Düdük</button>
-            <button type="button" data-sound="beep" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Bip</button>
-          </div>
-          <div id="gunVariantRow" class="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-slate-800">
-            <button type="button" data-gun="pistol" class="gun-opt py-2 rounded-xl text-[11px] font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-200">Tabanca</button>
-            <button type="button" data-gun="starter" class="gun-opt py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Başlangıç</button>
-            <button type="button" data-gun="rifle" class="gun-opt py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Tüfek</button>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-gun="pistol1" class="gun-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300">Tabanca 1</button>
+            <button type="button" data-gun="pistol2" class="gun-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Tabanca 2</button>
           </div>
         </div>
       </section>
@@ -333,7 +327,7 @@
 
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
-        soundType: 'gunshot', gunVariant: 'pistol',
+        gunVariant: 'pistol1',
         attentionVoice: 'female',
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
@@ -421,12 +415,10 @@
       function playGunshot() {
         ensureAudio(); if (!audioCtx) return;
         const now = audioCtx.currentTime;
-        const variant = state.gunVariant || 'pistol';
-        const cfg = variant === 'starter'
-          ? { crackMs: 0.012, hpFreq: 2600, blastMs: 0.11, bpFreq: 1250, boomStart: 320, boomMs: 0.09, wet: 0.12, gain: 1.35 }
-          : variant === 'rifle'
-            ? { crackMs: 0.032, hpFreq: 1350, blastMs: 0.34, bpFreq: 440, boomStart: 150, boomMs: 0.28, wet: 0.28, gain: 1.5 }
-            : { crackMs: 0.02, hpFreq: 1850, blastMs: 0.19, bpFreq: 680, boomStart: 215, boomMs: 0.15, wet: 0.18, gain: 1.3 };
+        const isSecond = state.gunVariant === 'pistol2';
+        const cfg = isSecond
+          ? { crackMs: 0.014, hpFreq: 2450, blastMs: 0.13, bpFreq: 1120, boomStart: 295, boomMs: 0.11, wet: 0.14, gain: 1.4 }
+          : { crackMs: 0.022, hpFreq: 1750, blastMs: 0.24, bpFreq: 610, boomStart: 195, boomMs: 0.19, wet: 0.22, gain: 1.35 };
 
         const clipper = audioCtx.createWaveShaper(); clipper.curve = makeSoftClipCurve(36); clipper.oversample = '2x';
         const master = audioCtx.createGain(); master.gain.setValueAtTime(cfg.gain, now);
@@ -456,92 +448,38 @@
         boom.connect(boG); boG.connect(clipper); boom.start(now); boom.stop(now + cfg.boomMs + 0.03);
       }
 
-      function playWhistle() {
-        ensureAudio(); if (!audioCtx) return;
-        const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), lfo = audioCtx.createOscillator(), lfoG = audioCtx.createGain(), g = audioCtx.createGain();
-        osc.type = 'sine'; osc.frequency.setValueAtTime(2950, now); lfo.frequency.setValueAtTime(38, now); lfoG.gain.setValueAtTime(140, now);
-        lfo.connect(lfoG); lfoG.connect(osc.frequency);
-        g.gain.setValueAtTime(0.02, now); g.gain.linearRampToValueAtTime(1.4, now + 0.015); g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-        osc.connect(g); connectAudioOut(g); osc.start(now); osc.stop(now + 0.45); lfo.start(now); lfo.stop(now + 0.45);
-      }
-
-      function playBeep() {
-        ensureAudio(); if (!audioCtx) return;
-        const now = audioCtx.currentTime;
-        const shaper = audioCtx.createWaveShaper(); shaper.curve = makeSoftClipCurve(48); shaper.oversample = '2x';
-        const bus = audioCtx.createGain(); bus.gain.setValueAtTime(2.6, now); shaper.connect(bus); connectAudioOut(bus);
-        const osc1 = audioCtx.createOscillator(), osc2 = audioCtx.createOscillator(), g = audioCtx.createGain();
-        osc1.type = 'square'; osc2.type = 'sawtooth'; osc1.frequency.setValueAtTime(2150, now); osc2.frequency.setValueAtTime(2680, now);
-        g.gain.setValueAtTime(0.01, now); g.gain.linearRampToValueAtTime(1.4, now + 0.006); g.gain.setValueAtTime(1.3, now + 0.065); g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-        osc1.connect(g); osc2.connect(g); g.connect(shaper); osc1.start(now); osc2.start(now); osc1.stop(now + 0.12); osc2.stop(now + 0.12);
-      }
-
-      function playAttentionSynth(gender) {
-        ensureAudio(); if (!audioCtx) return;
-        const isFemale = gender === 'female';
-        const now = audioCtx.currentTime;
-        const syllables = [
-          { offset: 0.0, dur: 0.17, f0: isFemale ? 255 : 138, f1: isFemale ? 290 : 155, fA: isFemale ? 920 : 540, fB: isFemale ? 2250 : 1450 },
-          { offset: 0.21, dur: 0.24, f0: isFemale ? 275 : 148, f1: isFemale ? 235 : 122, fA: isFemale ? 1050 : 620, fB: isFemale ? 2450 : 1580 }
-        ];
-        const outGain = audioCtx.createGain();
-        outGain.gain.setValueAtTime(isFemale ? 1.55 : 1.7, now);
-        connectAudioOut(outGain);
-
-        syllables.forEach((s) => {
-          const t0 = now + s.offset, t1 = t0 + s.dur;
-          const src = audioCtx.createOscillator();
-          src.type = 'sawtooth';
-          src.frequency.setValueAtTime(s.f0, t0);
-          src.frequency.linearRampToValueAtTime(s.f1, t1);
-
-          const fA = audioCtx.createBiquadFilter(); fA.type = 'bandpass'; fA.frequency.setValueAtTime(s.fA, t0); fA.Q.setValueAtTime(4.5, t0);
-          const fB = audioCtx.createBiquadFilter(); fB.type = 'bandpass'; fB.frequency.setValueAtTime(s.fB, t0); fB.Q.setValueAtTime(5.5, t0);
-
-          const env = audioCtx.createGain();
-          env.gain.setValueAtTime(0.001, t0);
-          env.gain.linearRampToValueAtTime(1.0, t0 + 0.025);
-          env.gain.setValueAtTime(0.92, t1 - 0.045);
-          env.gain.exponentialRampToValueAtTime(0.001, t1);
-
-          const mixA = audioCtx.createGain(); mixA.gain.setValueAtTime(1.2, t0);
-          const mixB = audioCtx.createGain(); mixB.gain.setValueAtTime(0.75, t0);
-
-          src.connect(fA); fA.connect(mixA); mixA.connect(env);
-          src.connect(fB); fB.connect(mixB); mixB.connect(env);
-          env.connect(outGain);
-
-          src.start(t0); src.stop(t1 + 0.02);
-        });
-      }
-
       function playCommandVoice() {
+        ensureAudio();
         const isFemale = state.attentionVoice === 'female';
         const status = byId('voiceStatusText');
-        if (status) status.textContent = (isFemale ? 'Kadın' : 'Erkek') + ' "Dikkat" komutu verildi';
-        playAttentionSynth(state.attentionVoice);
+        let spoke = false;
 
         try {
           if ('speechSynthesis' in window) {
             const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
             const trVoices = voices.filter((v) => /tr/i.test(v.lang || ''));
-            if (trVoices.length > 0) {
-              const picked = trVoices.find((v) => isFemale ? /female|kadın|yelda|seda|emel|filiz/i.test(v.name) : /male|erkek|ahmet|cem|kerem|tolga/i.test(v.name)) || trVoices[0];
-              const u = new SpeechSynthesisUtterance('Dikkat!');
-              u.voice = picked; u.lang = 'tr-TR';
-              u.pitch = isFemale ? 1.35 : 0.72;
-              u.rate = 1.12; u.volume = 0.65;
-              window.speechSynthesis.cancel();
-              window.speechSynthesis.speak(u);
-            }
+            const picked = trVoices.find((v) => isFemale ? /female|kadın|yelda|seda|emel|filiz/i.test(v.name) : /male|erkek|ahmet|cem|kerem|tolga/i.test(v.name)) || trVoices[0] || null;
+            const u = new SpeechSynthesisUtterance('Dikkat!');
+            if (picked) u.voice = picked;
+            u.lang = 'tr-TR';
+            u.pitch = isFemale ? 1.28 : 0.78;
+            u.rate = 1.08;
+            u.volume = 1.0;
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(u);
+            spoke = true;
           }
-        } catch (_) {}
+        } catch (_) { spoke = false; }
+
+        if (status) {
+          status.textContent = spoke
+            ? (isFemale ? 'Kadın "Dikkat!" okundu' : 'Erkek "Dikkat!" okundu')
+            : 'Cihazda sesli okuma desteklenmiyor';
+        }
       }
 
       function playExitSound() {
-        if (state.soundType === 'whistle') playWhistle();
-        else if (state.soundType === 'beep') playBeep();
-        else playGunshot();
+        playGunshot();
       }
 
       function triggerFlash(id, cls, ms) {
@@ -925,11 +863,6 @@
         }
       }
 
-      function syncGunVariantRow() {
-        const row = byId('gunVariantRow');
-        if (row) row.classList.toggle('hidden', state.soundType !== 'gunshot');
-      }
-
       byId('dismissToastBtn').onclick = () => byId('toastBox').classList.add('hidden');
       byId('startCameraBtn').onclick = () => startCamera(false);
       byId('flipCameraCornerBtn').onclick = () => {
@@ -982,20 +915,11 @@
         playCommandVoice();
       });
 
-      document.querySelectorAll('.sound-opt').forEach((b) => b.onclick = () => {
-        state.soundType = b.dataset.sound;
-        document.querySelectorAll('.sound-opt').forEach((x) => x.className = x === b
-          ? 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300'
-          : 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
-        syncGunVariantRow();
-        playExitSound();
-      });
-
       document.querySelectorAll('.gun-opt').forEach((b) => b.onclick = () => {
         state.gunVariant = b.dataset.gun;
         document.querySelectorAll('.gun-opt').forEach((x) => x.className = x === b
-          ? 'gun-opt py-2 rounded-xl text-[11px] font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-200'
-          : 'gun-opt py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
+          ? 'gun-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300'
+          : 'gun-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
         playGunshot();
       });
 
@@ -1013,7 +937,7 @@
         byId('modalScrubber').oninput = (e) => { clearFreeze(); if (rv.duration > 0) rv.currentTime = (Number(e.target.value) / 100) * rv.duration; };
       }
 
-      syncOrientationUI(); syncAnalyzeUI(); updatePhaseUI(); syncGunVariantRow();
+      syncOrientationUI(); syncAnalyzeUI(); updatePhaseUI();
       startCamera(true);
     })();
   </script>
