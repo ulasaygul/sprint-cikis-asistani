@@ -93,7 +93,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.77 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.78 • 01.01</p>
             </div>
           </div>
         </header>
@@ -241,14 +241,15 @@
 
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-slate-200">Dikkat Komutu (Hazır)</span>
+            <span class="text-xs font-bold text-slate-200">Dikkat Komutu (Kalın Hazır)</span>
             <button id="testSetSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-300">Ses Test</button>
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" data-setmode="female" class="setmode-opt py-2.5 rounded-xl text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300">Kadın</button>
-            <button type="button" data-setmode="male" class="setmode-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Erkek</button>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-setmode="soft" class="setmode-opt py-2.5 rounded-xl text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300">Yumuşak</button>
+            <button type="button" data-setmode="firm" class="setmode-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Sert</button>
+            <button type="button" data-setmode="angry" class="setmode-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Sinirli</button>
           </div>
-          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses motoru hazır · Hazır (Kadın)</p>
+          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses motoru hazır · Hazır (Yumuşak)</p>
         </div>
 
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
@@ -326,9 +327,15 @@
       const COLORS = { green: '#10b981', yellow: '#f59e0b', red: '#ef4444' };
       const TOL_GREEN = 10, TOL_YELLOW = 20, TARGET_EXT_DEG = 180, TARGET_GROUND_DEG = 45, FREEZE_DURATION_SEC = 2.0;
 
+      const VOICE_PRESETS = {
+        soft:  { label: 'Yumuşak', pitch: 0.78, rate: 1.02, volume: 0.92, baseHz: 118, cutoffHz: 920,  drive: 0.85 },
+        firm:  { label: 'Sert',    pitch: 0.66, rate: 1.18, volume: 1.0,  baseHz: 106, cutoffHz: 1250, drive: 1.15 },
+        angry: { label: 'Sinirli', pitch: 0.56, rate: 1.32, volume: 1.0,  baseHz: 98,  cutoffHz: 1650, drive: 1.38 }
+      };
+
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
-        soundType: 'gunshot_mid', setCommandMode: 'female',
+        soundType: 'gunshot_mid', setCommandMode: 'soft',
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         cameraLagMs: 280,
@@ -462,7 +469,6 @@
           const boG = audioCtx.createGain(); boG.gain.setValueAtTime(isEcho ? 2.1 : 1.8, now); boG.gain.exponentialRampToValueAtTime(0.001, now + (isEcho ? 0.28 : 0.17));
           boom.connect(boG); boG.connect(clipper); boom.start(now); boom.stop(now + (isEcho ? 0.29 : 0.18));
         } else {
-          // Sade: kuru, kısa ve kuyruksuz atış
           const dryLen = Math.floor(audioCtx.sampleRate * 0.085);
           const dryBuf = audioCtx.createBuffer(1, dryLen, audioCtx.sampleRate), dryData = dryBuf.getChannelData(0);
           for (let i = 0; i < dryLen; i++) dryData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / dryLen, 4.2);
@@ -478,48 +484,43 @@
         }
       }
 
-      function playMaleHazirSynth() {
+      // Boğuk testere/sub uğultusu yerine daha temiz, kısa ve anlaşılır kalın komut zarfı (fallback)
+      function playCleanDeepHazir(preset) {
         ensureAudio(); if (!audioCtx) return;
         const now = audioCtx.currentTime;
         const status = byId('voiceStatusText');
-        if (status) status.textContent = 'Komut okunuyor: HAZIR! (Erkek)';
+        if (status) status.textContent = 'Komut okunuyor: HAZIR! (' + preset.label + ')';
 
-        // Kısa, tok ve kalın erkek "Hazır" vokal zarfı (formant + sub)
-        const formant1 = audioCtx.createOscillator();
-        const formant2 = audioCtx.createOscillator();
-        const sub = audioCtx.createOscillator();
-        formant1.type = 'sawtooth';
-        formant2.type = 'triangle';
-        sub.type = 'sine';
+        const dur = preset.label === 'Sinirli' ? 0.28 : (preset.label === 'Sert' ? 0.31 : 0.36);
+        const carrier = audioCtx.createOscillator();
+        const harmonic = audioCtx.createOscillator();
+        carrier.type = 'triangle';
+        harmonic.type = 'sine';
 
-        formant1.frequency.setValueAtTime(112, now);
-        formant1.frequency.linearRampToValueAtTime(126, now + 0.09);
-        formant1.frequency.exponentialRampToValueAtTime(88, now + 0.34);
+        carrier.frequency.setValueAtTime(preset.baseHz, now);
+        carrier.frequency.linearRampToValueAtTime(preset.baseHz * (preset.label === 'Sinirli' ? 1.18 : 1.07), now + dur * 0.35);
+        carrier.frequency.exponentialRampToValueAtTime(preset.baseHz * 0.86, now + dur);
 
-        formant2.frequency.setValueAtTime(224, now);
-        formant2.frequency.exponentialRampToValueAtTime(176, now + 0.34);
+        harmonic.frequency.setValueAtTime(preset.baseHz * 2.0, now);
+        harmonic.frequency.exponentialRampToValueAtTime(preset.baseHz * 1.72, now + dur);
 
-        sub.frequency.setValueAtTime(84, now);
-        sub.frequency.exponentialRampToValueAtTime(62, now + 0.34);
-
-        const lp = audioCtx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(780, now);
-        lp.frequency.exponentialRampToValueAtTime(340, now + 0.35);
-        lp.Q.setValueAtTime(2.2, now);
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(preset.cutoffHz, now);
+        bp.Q.setValueAtTime(preset.label === 'Yumuşak' ? 0.85 : 1.35, now);
 
         const env = audioCtx.createGain();
         env.gain.setValueAtTime(0.001, now);
-        env.gain.linearRampToValueAtTime(0.95, now + 0.035);
-        env.gain.setValueAtTime(0.85, now + 0.16);
-        env.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        env.gain.linearRampToValueAtTime(preset.volume * preset.drive, now + (preset.label === 'Sinirli' ? 0.015 : 0.04));
+        env.gain.setValueAtTime(preset.volume * 0.85, now + dur * 0.55);
+        env.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
-        formant1.connect(lp); formant2.connect(lp); sub.connect(env);
-        lp.connect(env); connectAudioOut(env);
+        carrier.connect(bp); harmonic.connect(bp);
+        bp.connect(env); connectAudioOut(env);
 
-        formant1.start(now); formant2.start(now); sub.start(now);
-        formant1.stop(now + 0.37); formant2.stop(now + 0.37); sub.stop(now + 0.37);
-        setTimeout(() => { if (status) status.textContent = 'Komut: HAZIR! (Erkek)'; }, 380);
+        carrier.start(now); harmonic.start(now);
+        carrier.stop(now + dur + 0.02); harmonic.stop(now + dur + 0.02);
+        setTimeout(() => { if (status) status.textContent = 'Komut: HAZIR! (' + preset.label + ')'; }, Math.round(dur * 1000) + 40);
       }
 
       function findExplicitMaleVoice(voices) {
@@ -531,54 +532,21 @@
         return voices.find((v) => maleRe.test(v.name || '') && !femaleRe.test(v.name || '')) || null;
       }
 
-      function findFemaleVoice(voices) {
-        if (!voices || !voices.length) return null;
-        const femaleRe = /female|woman|yelda|emel|seda|zeynep|ayse|ayşe|samantha|victoria|karen|moira|zira|aria|jenny|ava/i;
-        const trFemale = voices.filter((v) => /tr/i.test(v.lang || '')).find((v) => femaleRe.test(v.name || ''));
-        return trFemale || voices.find((v) => femaleRe.test(v.name || '')) || voices.find((v) => /tr/i.test(v.lang || '')) || voices[0];
-      }
-
       function speakCommandSafe() {
         ensureAudio();
-        const isMale = state.setCommandMode === 'male';
-        const genderLabel = isMale ? 'Erkek' : 'Kadın';
+        const preset = VOICE_PRESETS[state.setCommandMode] || VOICE_PRESETS.soft;
         const text = 'HAZIR!';
         const status = byId('voiceStatusText');
 
         clearTimeout(ttsTimer);
-        if (isMale) {
-          const synth = ('speechSynthesis' in window && typeof window.speechSynthesis.getVoices === 'function') ? window.speechSynthesis : null;
-          const maleVoice = synth ? findExplicitMaleVoice(synth.getVoices()) : null;
-          if (!maleVoice) {
-            playMaleHazirSynth();
-            return;
-          }
-          try {
-            if (synth.paused && typeof synth.resume === 'function') synth.resume();
-            synth.cancel();
-          } catch (_) {}
-          ttsTimer = setTimeout(() => {
-            try {
-              const u = new SpeechSynthesisUtterance(text);
-              u.voice = maleVoice;
-              u.lang = maleVoice.lang || 'tr-TR';
-              u.volume = 1.0;
-              u.rate = 1.15;
-              u.pitch = 0.85;
-              u.onstart = () => { if (status) status.textContent = 'Komut okunuyor: ' + text + ' (Erkek)'; };
-              u.onend = () => { if (status) status.textContent = 'Komut: ' + text + ' (Erkek) · TTS OK'; };
-              u.onerror = () => playMaleHazirSynth();
-              synth.speak(u);
-            } catch (_) { playMaleHazirSynth(); }
-          }, 45);
+        const synth = ('speechSynthesis' in window && typeof window.speechSynthesis.getVoices === 'function') ? window.speechSynthesis : null;
+        const maleVoice = synth ? findExplicitMaleVoice(synth.getVoices()) : null;
+
+        if (!maleVoice || typeof SpeechSynthesisUtterance === 'undefined') {
+          playCleanDeepHazir(preset);
           return;
         }
 
-        if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
-          if (status) status.textContent = 'Komut: ' + text + ' (' + genderLabel + ') · TTS desteklenmiyor';
-          return;
-        }
-        const synth = window.speechSynthesis;
         try {
           if (synth.paused && typeof synth.resume === 'function') synth.resume();
           synth.cancel();
@@ -587,22 +555,16 @@
         ttsTimer = setTimeout(() => {
           try {
             const u = new SpeechSynthesisUtterance(text);
-            u.lang = 'tr-TR';
-            u.volume = 1.0;
-            u.rate = 1.25;
-            u.pitch = 1.28;
-            const voices = typeof synth.getVoices === 'function' ? synth.getVoices() : [];
-            const chosen = findFemaleVoice(voices);
-            if (chosen) u.voice = chosen;
-            u.onstart = () => { if (status) status.textContent = 'Komut okunuyor: ' + text + ' (' + genderLabel + ')'; };
-            u.onend = () => { if (status) status.textContent = 'Komut: ' + text + ' (' + genderLabel + ') · TTS OK'; };
-            u.onerror = (ev) => {
-              if (status) status.textContent = 'TTS hatası (' + (ev && ev.error ? ev.error : 'sessiz') + ')';
-            };
+            u.voice = maleVoice;
+            u.lang = maleVoice.lang || 'tr-TR';
+            u.volume = preset.volume;
+            u.rate = preset.rate;
+            u.pitch = preset.pitch;
+            u.onstart = () => { if (status) status.textContent = 'Komut okunuyor: ' + text + ' (' + preset.label + ')'; };
+            u.onend = () => { if (status) status.textContent = 'Komut: ' + text + ' (' + preset.label + ') · TTS OK'; };
+            u.onerror = () => playCleanDeepHazir(preset);
             synth.speak(u);
-          } catch (err) {
-            if (status) status.textContent = 'TTS başlatılamadı: ' + (err && err.message ? err.message : 'hata');
-          }
+          } catch (_) { playCleanDeepHazir(preset); }
         }, 45);
       }
 
