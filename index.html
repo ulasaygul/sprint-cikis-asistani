@@ -58,7 +58,7 @@
       transition: transform 0.2s ease;
     }
     body.mode-landscape #flipCameraCornerBtn {
-      transform: rotate(-90deg);
+      transform: rotate(90deg);
     }
 
     /* Sag ust buton grubu: Dikeyde sag ustte yan yana */
@@ -67,18 +67,20 @@
       top: 12px;
       right: 12px;
       display: flex;
+      flex-direction: row;
       align-items: center;
       gap: 6px;
       z-index: 20;
-      transform-origin: top right;
-      transition: transform 0.2s ease, top 0.2s ease, right 0.2s ease;
+      transition: all 0.2s ease;
     }
-    /* Yatayda ayni sag ust kosede kalir, iceri/disari kaymaz */
+    /* Yatayda ayni sag ust kosede duz ve kirpilmadan alt alta durur */
     body.mode-landscape #topRightControls {
       top: 12px;
       right: 12px;
-      transform-origin: top right;
-      transform: rotate(-90deg);
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      transform: none;
     }
 
     @keyframes startFlash { 0% { opacity: 0.96; } 100% { opacity: 0; } }
@@ -156,7 +158,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.54 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.55 • 01.01</p>
             </div>
           </div>
         </header>
