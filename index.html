@@ -93,7 +93,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.79 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.81 • 01.01</p>
             </div>
           </div>
         </header>
@@ -183,7 +183,7 @@
             <span id="recBadgeText">KAYIT</span>
           </div>
           <div class="px-3 py-1 rounded-full bg-black/75 border border-white/15 text-white text-xs font-extrabold tabular-nums">
-            <span id="recordTimeLeft">3.0</span> sn
+            <span id="recordTimeLeft">6.0</span> sn
           </div>
         </div>
 
@@ -241,7 +241,7 @@
 
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-slate-200">Dikkat Komutu (TTS Hazır)</span>
+            <span class="text-xs font-bold text-slate-200">Dikkat Komutu (TTS Hazır · MAX)</span>
             <button id="testSetSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-300">Ses Test</button>
           </div>
           <div class="grid grid-cols-3 gap-1.5">
@@ -249,7 +249,7 @@
             <button type="button" data-setmode="firm" class="setmode-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Sert</button>
             <button type="button" data-setmode="angry" class="setmode-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Sinirli</button>
           </div>
-          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">TTS hazır · Hazır (Yumuşak)</p>
+          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">TTS hazır · Hazır (Yumuşak · 100%)</p>
         </div>
 
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
@@ -311,7 +311,7 @@
         <div class="flex-1 flex items-center gap-1.5 min-w-0">
           <span id="modalCurrentTime" class="text-[10px] font-bold text-slate-200 tabular-nums w-8 text-right">0.0</span>
           <input id="modalScrubber" type="range" min="0" max="100" value="0" step="0.1" class="w-full scrubber-slider" />
-          <span id="modalTotalTime" class="text-[10px] font-bold text-slate-400 tabular-nums w-8">3.0</span>
+          <span id="modalTotalTime" class="text-[10px] font-bold text-slate-400 tabular-nums w-8">6.0</span>
         </div>
         <div class="flex items-center gap-1">
           <button type="button" data-modal-speed="0.25" class="modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-white/15 bg-white/5 text-slate-300">0.25x</button>
@@ -328,7 +328,7 @@
       const TOL_GREEN = 10, TOL_YELLOW = 20, TARGET_EXT_DEG = 180, TARGET_GROUND_DEG = 45, FREEZE_DURATION_SEC = 2.0;
 
       const VOICE_PRESETS = {
-        soft:  { label: 'Yumuşak', pitch: 0.82, rate: 0.98, volume: 0.95 },
+        soft:  { label: 'Yumuşak', pitch: 0.82, rate: 0.98, volume: 1.0 },
         firm:  { label: 'Sert',    pitch: 0.68, rate: 1.15, volume: 1.0 },
         angry: { label: 'Sinirli', pitch: 0.56, rate: 1.30, volume: 1.0 }
       };
@@ -389,12 +389,12 @@
               audioCtx = new Ctx();
               audioDest = audioCtx.createMediaStreamDestination();
               const comp = audioCtx.createDynamicsCompressor();
-              comp.threshold.setValueAtTime(-8, audioCtx.currentTime);
+              comp.threshold.setValueAtTime(-12, audioCtx.currentTime);
               comp.knee.setValueAtTime(6, audioCtx.currentTime);
-              comp.ratio.setValueAtTime(14, audioCtx.currentTime);
+              comp.ratio.setValueAtTime(16, audioCtx.currentTime);
               comp.attack.setValueAtTime(0.002, audioCtx.currentTime);
               comp.release.setValueAtTime(0.12, audioCtx.currentTime);
-              masterBus = audioCtx.createGain(); masterBus.gain.setValueAtTime(1.85, audioCtx.currentTime);
+              masterBus = audioCtx.createGain(); masterBus.gain.setValueAtTime(3.1, audioCtx.currentTime);
               comp.connect(masterBus); masterBus.connect(audioCtx.destination);
               if (audioDest) masterBus.connect(audioDest);
               audioCtx._compInput = comp;
@@ -498,10 +498,10 @@
         const synth = ('speechSynthesis' in window) ? window.speechSynthesis : null;
         const voice = pickPreferredTtsVoice(synth);
         if (!synth || typeof SpeechSynthesisUtterance === 'undefined') {
-          status.textContent = 'TTS desteklenmiyor · Hazır (' + preset.label + ')';
+          status.textContent = 'TTS desteklenmiyor · Hazır (' + preset.label + ' · 100%)';
           return;
         }
-        status.textContent = (voice ? (voice.lang || 'TTS') : 'TTS hazır') + ' · Hazır (' + preset.label + ')';
+        status.textContent = (voice ? (voice.lang || 'TTS') : 'TTS hazır') + ' · Hazır (' + preset.label + ' · 100%)';
       }
 
       function speakCommandSafe() {
@@ -532,11 +532,11 @@
             } else {
               u.lang = 'tr-TR';
             }
-            u.volume = preset.volume;
+            u.volume = 1.0;
             u.rate = preset.rate;
             u.pitch = preset.pitch;
-            u.onstart = () => { if (status) status.textContent = 'Komut okunuyor: ' + text + ' (' + preset.label + ')'; };
-            u.onend = () => { if (status) status.textContent = 'Komut: ' + text + ' (' + preset.label + ') · TTS OK'; };
+            u.onstart = () => { if (status) status.textContent = 'Komut okunuyor: ' + text + ' (' + preset.label + ' · MAX)'; };
+            u.onend = () => { if (status) status.textContent = 'Komut: ' + text + ' (' + preset.label + ' · MAX) · TTS OK'; };
             u.onerror = () => { if (status) status.textContent = 'TTS ses paketi bulunamadı (' + preset.label + ')'; };
             synth.speak(u);
           } catch (_) {
@@ -886,7 +886,7 @@
         resetStep1Tracker(); state.shotPerfMs = performance.now(); state.reactionMs = null; state.reactionPart = null;
         if (mediaStream) ensurePose().then(() => startPoseLoop());
         playExitSound(); triggerFlash('flashOverlay', 'flash-active', 250);
-        const rec = alreadyRecording || await beginRecordingSession('KAYIT'), total = state.recordSeconds * 1000, start = performance.now();
+        const rec = alreadyRecording || await beginRecordingSession('KAYIT'), total = state.recordSeconds * 2 * 1000, start = performance.now();
         byId('recBadgeText').textContent = rec ? 'KAYIT' : 'ÇIKIŞ'; byId('recordingOverlay').classList.remove('hidden'); byId('recordProgressWrap').classList.remove('hidden');
         recTimer = setInterval(() => { const el = performance.now() - start; byId('recordProgressBar').style.width = Math.min(100, (el / total) * 100) + '%'; byId('recordTimeLeft').textContent = Math.max(0, (total - el) / 1000).toFixed(1); }, 80);
         recStopTimer = setTimeout(() => {
@@ -901,7 +901,7 @@
         state.lastHoldDurationSec = null; state.shotPerfMs = null; state.trackedHandIdx = null; state.trackedHandName = null; state.baselineHand = null; state.reactionMs = null; state.reactionPart = null;
         if (mediaStream) ensurePose().then(() => startPoseLoop());
         byId('startBtn').classList.add('hidden'); byId('stopBtn').classList.remove('hidden');
-        let preStarted = false; const preRollMs = Math.max(0, (state.prepSeconds - 1) * 1000);
+        let preStarted = false; const preRollMs = Math.max(0, (state.prepSeconds - 2) * 1000);
         if (mediaStream) {
           if (preRollMs === 0) beginRecordingSession('ÖN KAYIT').then((ok) => { preStarted = ok; });
           else preRollTimer = setTimeout(() => { beginRecordingSession('ÖN KAYIT').then((ok) => { preStarted = ok; }); }, preRollMs);
