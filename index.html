@@ -93,7 +93,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.66 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.67 • 01.01</p>
             </div>
           </div>
         </header>
@@ -244,13 +244,11 @@
             <span class="text-xs font-bold text-slate-200">Dikkat Komutu</span>
             <button id="testSetSoundBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-300">Dikkat Sesi Test</button>
           </div>
-          <div class="grid grid-cols-4 gap-1.5">
-            <button type="button" data-setmode="hazir" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-amber-500 bg-amber-500/20 text-amber-300">DİKKAT</button>
-            <button type="button" data-setmode="set" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">SET</button>
-            <button type="button" data-setmode="beep" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Bip</button>
-            <button type="button" data-setmode="off" class="setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Kapalı</button>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-voice="female" class="voice-opt py-2.5 rounded-xl text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300">Kadın</button>
+            <button type="button" data-voice="male" class="voice-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Erkek</button>
           </div>
-          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses motoru hazır · Saf komut çıkışı</p>
+          <p id="voiceStatusText" class="text-[11px] font-medium text-slate-400 px-0.5">Ses: Kadın "Dikkat" · Web Audio aktif</p>
         </div>
 
         <div class="bg-[#151c28] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
@@ -262,6 +260,11 @@
             <button type="button" data-sound="gunshot" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300">Silah</button>
             <button type="button" data-sound="whistle" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Düdük</button>
             <button type="button" data-sound="beep" class="sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Bip</button>
+          </div>
+          <div id="gunVariantRow" class="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-slate-800">
+            <button type="button" data-gun="pistol" class="gun-opt py-2 rounded-xl text-[11px] font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-200">Tabanca</button>
+            <button type="button" data-gun="starter" class="gun-opt py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Başlangıç</button>
+            <button type="button" data-gun="rifle" class="gun-opt py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300">Tüfek</button>
           </div>
         </div>
       </section>
@@ -330,7 +333,8 @@
 
       const state = {
         prepSeconds: 7, recordSeconds: 3, playbackSpeed: 1,
-        soundType: 'gunshot', setCommandMode: 'hazir',
+        soundType: 'gunshot', gunVariant: 'pistol',
+        attentionVoice: 'female',
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         cameraLagMs: 280,
@@ -389,7 +393,7 @@
               comp.ratio.setValueAtTime(14, audioCtx.currentTime);
               comp.attack.setValueAtTime(0.002, audioCtx.currentTime);
               comp.release.setValueAtTime(0.12, audioCtx.currentTime);
-              masterBus = audioCtx.createGain(); masterBus.gain.setValueAtTime(1.85, audioCtx.currentTime);
+              masterBus = audioCtx.createGain(); masterBus.gain.setValueAtTime(2.0, audioCtx.currentTime);
               comp.connect(masterBus); masterBus.connect(audioCtx.destination);
               if (audioDest) masterBus.connect(audioDest);
               audioCtx._compInput = comp;
@@ -417,26 +421,39 @@
       function playGunshot() {
         ensureAudio(); if (!audioCtx) return;
         const now = audioCtx.currentTime;
+        const variant = state.gunVariant || 'pistol';
+        const cfg = variant === 'starter'
+          ? { crackMs: 0.012, hpFreq: 2600, blastMs: 0.11, bpFreq: 1250, boomStart: 320, boomMs: 0.09, wet: 0.12, gain: 1.35 }
+          : variant === 'rifle'
+            ? { crackMs: 0.032, hpFreq: 1350, blastMs: 0.34, bpFreq: 440, boomStart: 150, boomMs: 0.28, wet: 0.28, gain: 1.5 }
+            : { crackMs: 0.02, hpFreq: 1850, blastMs: 0.19, bpFreq: 680, boomStart: 215, boomMs: 0.15, wet: 0.18, gain: 1.3 };
+
         const clipper = audioCtx.createWaveShaper(); clipper.curve = makeSoftClipCurve(36); clipper.oversample = '2x';
-        const master = audioCtx.createGain(); master.gain.setValueAtTime(1.25, now);
+        const master = audioCtx.createGain(); master.gain.setValueAtTime(cfg.gain, now);
         clipper.connect(master); connectAudioOut(master);
         const conv = audioCtx.createConvolver(); conv.buffer = getReverbBuffer(audioCtx);
-        const wet = audioCtx.createGain(); wet.gain.setValueAtTime(0.18, now); conv.connect(wet); wet.connect(clipper);
-        const crackLen = Math.max(1, Math.floor(audioCtx.sampleRate * 0.02)), crackBuf = audioCtx.createBuffer(1, crackLen, audioCtx.sampleRate), crackData = crackBuf.getChannelData(0);
+        const wet = audioCtx.createGain(); wet.gain.setValueAtTime(cfg.wet, now); conv.connect(wet); wet.connect(clipper);
+
+        const crackLen = Math.max(1, Math.floor(audioCtx.sampleRate * cfg.crackMs));
+        const crackBuf = audioCtx.createBuffer(1, crackLen, audioCtx.sampleRate), crackData = crackBuf.getChannelData(0);
         for (let i = 0; i < crackLen; i++) crackData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / crackLen, 1.8);
         const crack = audioCtx.createBufferSource(); crack.buffer = crackBuf;
-        const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.setValueAtTime(1850, now);
-        const cg = audioCtx.createGain(); cg.gain.setValueAtTime(1.85, now); cg.gain.exponentialRampToValueAtTime(0.01, now + 0.02);
+        const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.setValueAtTime(cfg.hpFreq, now);
+        const cg = audioCtx.createGain(); cg.gain.setValueAtTime(1.9, now); cg.gain.exponentialRampToValueAtTime(0.01, now + cfg.crackMs);
         crack.connect(hp); hp.connect(cg); cg.connect(clipper); crack.start(now);
-        const blastLen = Math.floor(audioCtx.sampleRate * 0.19), blastBuf = audioCtx.createBuffer(1, blastLen, audioCtx.sampleRate), blastData = blastBuf.getChannelData(0);
+
+        const blastLen = Math.max(1, Math.floor(audioCtx.sampleRate * cfg.blastMs));
+        const blastBuf = audioCtx.createBuffer(1, blastLen, audioCtx.sampleRate), blastData = blastBuf.getChannelData(0);
         for (let i = 0; i < blastLen; i++) blastData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / blastLen, 2.3);
         const blast = audioCtx.createBufferSource(); blast.buffer = blastBuf;
-        const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(680, now); bp.Q.setValueAtTime(0.75, now);
-        const bg = audioCtx.createGain(); bg.gain.setValueAtTime(1.75, now); bg.gain.exponentialRampToValueAtTime(0.005, now + 0.19);
+        const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(cfg.bpFreq, now); bp.Q.setValueAtTime(0.75, now);
+        const bg = audioCtx.createGain(); bg.gain.setValueAtTime(1.8, now); bg.gain.exponentialRampToValueAtTime(0.005, now + cfg.blastMs);
         blast.connect(bp); bp.connect(bg); bp.connect(clipper); bp.connect(conv); blast.start(now);
-        const boom = audioCtx.createOscillator(); boom.type = 'triangle'; boom.frequency.setValueAtTime(215, now); boom.frequency.exponentialRampToValueAtTime(30, now + 0.15);
-        const boG = audioCtx.createGain(); boG.gain.setValueAtTime(1.8, now); boG.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-        boom.connect(boG); boG.connect(clipper); boom.start(now); boom.stop(now + 0.18);
+
+        const boom = audioCtx.createOscillator(); boom.type = 'triangle';
+        boom.frequency.setValueAtTime(cfg.boomStart, now); boom.frequency.exponentialRampToValueAtTime(30, now + cfg.boomMs);
+        const boG = audioCtx.createGain(); boG.gain.setValueAtTime(1.85, now); boG.gain.exponentialRampToValueAtTime(0.001, now + cfg.boomMs + 0.02);
+        boom.connect(boG); boG.connect(clipper); boom.start(now); boom.stop(now + cfg.boomMs + 0.03);
       }
 
       function playWhistle() {
@@ -459,18 +476,64 @@
         osc1.connect(g); osc2.connect(g); g.connect(shaper); osc1.start(now); osc2.start(now); osc1.stop(now + 0.12); osc2.stop(now + 0.12);
       }
 
+      function playAttentionSynth(gender) {
+        ensureAudio(); if (!audioCtx) return;
+        const isFemale = gender === 'female';
+        const now = audioCtx.currentTime;
+        const syllables = [
+          { offset: 0.0, dur: 0.17, f0: isFemale ? 255 : 138, f1: isFemale ? 290 : 155, fA: isFemale ? 920 : 540, fB: isFemale ? 2250 : 1450 },
+          { offset: 0.21, dur: 0.24, f0: isFemale ? 275 : 148, f1: isFemale ? 235 : 122, fA: isFemale ? 1050 : 620, fB: isFemale ? 2450 : 1580 }
+        ];
+        const outGain = audioCtx.createGain();
+        outGain.gain.setValueAtTime(isFemale ? 1.55 : 1.7, now);
+        connectAudioOut(outGain);
+
+        syllables.forEach((s) => {
+          const t0 = now + s.offset, t1 = t0 + s.dur;
+          const src = audioCtx.createOscillator();
+          src.type = 'sawtooth';
+          src.frequency.setValueAtTime(s.f0, t0);
+          src.frequency.linearRampToValueAtTime(s.f1, t1);
+
+          const fA = audioCtx.createBiquadFilter(); fA.type = 'bandpass'; fA.frequency.setValueAtTime(s.fA, t0); fA.Q.setValueAtTime(4.5, t0);
+          const fB = audioCtx.createBiquadFilter(); fB.type = 'bandpass'; fB.frequency.setValueAtTime(s.fB, t0); fB.Q.setValueAtTime(5.5, t0);
+
+          const env = audioCtx.createGain();
+          env.gain.setValueAtTime(0.001, t0);
+          env.gain.linearRampToValueAtTime(1.0, t0 + 0.025);
+          env.gain.setValueAtTime(0.92, t1 - 0.045);
+          env.gain.exponentialRampToValueAtTime(0.001, t1);
+
+          const mixA = audioCtx.createGain(); mixA.gain.setValueAtTime(1.2, t0);
+          const mixB = audioCtx.createGain(); mixB.gain.setValueAtTime(0.75, t0);
+
+          src.connect(fA); fA.connect(mixA); mixA.connect(env);
+          src.connect(fB); fB.connect(mixB); mixB.connect(env);
+          env.connect(outGain);
+
+          src.start(t0); src.stop(t1 + 0.02);
+        });
+      }
+
       function playCommandVoice() {
-        if (state.setCommandMode === 'off') return;
-        if (state.setCommandMode === 'beep') { playBeep(); return; }
+        const isFemale = state.attentionVoice === 'female';
+        const status = byId('voiceStatusText');
+        if (status) status.textContent = (isFemale ? 'Kadın' : 'Erkek') + ' "Dikkat" komutu verildi';
+        playAttentionSynth(state.attentionVoice);
+
         try {
           if ('speechSynthesis' in window) {
-            window.speechSynthesis.cancel();
-            const isSet = state.setCommandMode === 'set';
-            const u = new SpeechSynthesisUtterance(isSet ? 'SET!' : 'DİKKAT!');
-            u.lang = isSet ? 'en-US' : 'tr-TR'; u.volume = 1.0; u.rate = 1.25; u.pitch = 1.2;
-            const status = byId('voiceStatusText');
-            if (status) status.textContent = isSet ? 'Komut: SET (sert çıkış)' : 'Komut: DİKKAT (sert çıkış)';
-            window.speechSynthesis.speak(u); return;
+            const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+            const trVoices = voices.filter((v) => /tr/i.test(v.lang || ''));
+            if (trVoices.length > 0) {
+              const picked = trVoices.find((v) => isFemale ? /female|kadın|yelda|seda|emel|filiz/i.test(v.name) : /male|erkek|ahmet|cem|kerem|tolga/i.test(v.name)) || trVoices[0];
+              const u = new SpeechSynthesisUtterance('Dikkat!');
+              u.voice = picked; u.lang = 'tr-TR';
+              u.pitch = isFemale ? 1.35 : 0.72;
+              u.rate = 1.12; u.volume = 0.65;
+              window.speechSynthesis.cancel();
+              window.speechSynthesis.speak(u);
+            }
           }
         } catch (_) {}
       }
@@ -817,7 +880,7 @@
           if (rem > 0) { byId('countdownStatusBadge').textContent = 'Hazırlık: ' + rem; byId('countdownNumber').textContent = String(rem); }
           else {
             clearInterval(prepTimer); byId('countdownNumber').classList.add('hidden'); byId('holdIndicator').classList.remove('hidden');
-            byId('countdownStatusBadge').textContent = state.setCommandMode === 'set' ? 'SET' : 'DİKKAT';
+            byId('countdownStatusBadge').textContent = 'DİKKAT';
             playCommandVoice(); triggerFlash('setFlashOverlay', 'set-flash-active', 350);
             const delayMs = state.randomEnabled ? Math.floor((state.minRandomDelay + Math.random() * Math.max(0, state.maxRandomDelay - state.minRandomDelay)) * 1000) : 500;
             state.lastHoldDurationSec = delayMs / 1000;
@@ -860,6 +923,11 @@
           if (byId('cameraStateText')) byId('cameraStateText').textContent = 'Kamera izni gerekli';
           if (!silent) showToast('Kamera açılamadı.', 'warning');
         }
+      }
+
+      function syncGunVariantRow() {
+        const row = byId('gunVariantRow');
+        if (row) row.classList.toggle('hidden', state.soundType !== 'gunshot');
       }
 
       byId('dismissToastBtn').onclick = () => byId('toastBox').classList.add('hidden');
@@ -905,8 +973,32 @@
       byId('minDelayInput').oninput = (e) => { state.minRandomDelay = Number(e.target.value); byId('minDelayVal').textContent = state.minRandomDelay.toFixed(1) + ' sn'; };
       byId('maxDelayInput').oninput = (e) => { state.maxRandomDelay = Number(e.target.value); byId('maxDelayVal').textContent = state.maxRandomDelay.toFixed(1) + ' sn'; };
       byId('randomToggleBtn').onclick = () => { state.randomEnabled = !state.randomEnabled; byId('randomToggleBtn').textContent = state.randomEnabled ? 'AÇIK' : 'KAPALI'; byId('randomWindowControls').classList.toggle('opacity-40', !state.randomEnabled); };
-      document.querySelectorAll('.setmode-opt').forEach((b) => b.onclick = () => { state.setCommandMode = b.dataset.setmode; document.querySelectorAll('.setmode-opt').forEach((x) => x.className = x === b ? 'setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-amber-500 bg-amber-500/20 text-amber-300' : 'setmode-opt py-2.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300'); playCommandVoice(); });
-      document.querySelectorAll('.sound-opt').forEach((b) => b.onclick = () => { state.soundType = b.dataset.sound; document.querySelectorAll('.sound-opt').forEach((x) => x.className = x === b ? 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300' : 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300'); playExitSound(); });
+
+      document.querySelectorAll('.voice-opt').forEach((b) => b.onclick = () => {
+        state.attentionVoice = b.dataset.voice;
+        document.querySelectorAll('.voice-opt').forEach((x) => x.className = x === b
+          ? 'voice-opt py-2.5 rounded-xl text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300'
+          : 'voice-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
+        playCommandVoice();
+      });
+
+      document.querySelectorAll('.sound-opt').forEach((b) => b.onclick = () => {
+        state.soundType = b.dataset.sound;
+        document.querySelectorAll('.sound-opt').forEach((x) => x.className = x === b
+          ? 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-300'
+          : 'sound-opt py-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
+        syncGunVariantRow();
+        playExitSound();
+      });
+
+      document.querySelectorAll('.gun-opt').forEach((b) => b.onclick = () => {
+        state.gunVariant = b.dataset.gun;
+        document.querySelectorAll('.gun-opt').forEach((x) => x.className = x === b
+          ? 'gun-opt py-2 rounded-xl text-[11px] font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-200'
+          : 'gun-opt py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900/70 text-slate-300');
+        playGunshot();
+      });
+
       document.querySelectorAll('.modal-speed-opt').forEach((b) => b.onclick = () => { state.playbackSpeed = Number(b.dataset.modalSpeed); if (byId('replayVideo')) byId('replayVideo').playbackRate = state.playbackSpeed; if (byId('replaySpeedPill')) byId('replaySpeedPill').textContent = state.playbackSpeed + 'x'; document.querySelectorAll('.modal-speed-opt').forEach((x) => x.className = Number(x.dataset.modalSpeed) === state.playbackSpeed ? 'modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-emerald-400 bg-emerald-500/25 text-emerald-300' : 'modal-speed-opt px-2 py-1 rounded-lg text-[10px] font-extrabold border border-white/15 bg-white/5 text-slate-300'); });
 
       const rv = byId('replayVideo');
@@ -921,7 +1013,7 @@
         byId('modalScrubber').oninput = (e) => { clearFreeze(); if (rv.duration > 0) rv.currentTime = (Number(e.target.value) / 100) * rv.duration; };
       }
 
-      syncOrientationUI(); syncAnalyzeUI(); updatePhaseUI();
+      syncOrientationUI(); syncAnalyzeUI(); updatePhaseUI(); syncGunVariantRow();
       startCamera(true);
     })();
   </script>
