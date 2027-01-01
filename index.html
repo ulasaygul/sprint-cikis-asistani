@@ -21,87 +21,50 @@
       color: #f1f5f9;
       margin: 0;
       padding: 0;
-      overscroll-behavior: none;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* Dikey Mod: Normal akis */
-    body.mode-portrait {
-      overflow-x: hidden;
-      overflow-y: auto;
-      height: auto;
-      position: static;
-    }
-    body.mode-portrait #landscapeScrollHost {
+    #landscapeScrollHost {
       position: static;
       width: 100%;
       height: auto;
       overflow: visible;
     }
-    body.mode-portrait #rotatableStage {
+    #rotatableStage {
       position: static;
       width: 100%;
-      max-width: 448px;
+      max-width: 460px;
       height: auto;
       margin: 0 auto;
-      padding: 12px 12px 40px 12px;
+      padding: 12px 12px 44px 12px;
       display: flex;
       flex-direction: column;
       gap: 12px;
       transform: none;
       overflow: visible;
+      box-sizing: border-box;
     }
-    body.mode-portrait #viewportSection {
+    #viewportSection {
       width: 100%;
       aspect-ratio: 9 / 16;
-      max-height: 68dvh;
-      height: auto;
-      min-height: 0;
+      max-height: 72dvh;
+      min-height: 320px;
       border-radius: 24px;
     }
 
-    /* Yatay Mod: +90deg cevirili sahne, kaydirma JS ile eksen-dogru */
-    body.mode-landscape {
-      overflow: hidden;
-      width: var(--vw);
-      height: var(--vh);
-      position: fixed;
-      inset: 0;
-    }
-    body.mode-landscape #landscapeScrollHost {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-    }
-    body.mode-landscape #rotatableStage {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: var(--vh);
-      height: var(--vw);
-      transform: translate(-50%, -50%) rotate(90deg);
+    /* Yatay modda sadece goruntu ekranindaki butonlar +90deg doner */
+    .overlay-rotatable {
+      transition: transform 0.2s ease;
       transform-origin: center center;
-      overflow-y: auto;
-      overflow-x: hidden;
-      -webkit-overflow-scrolling: touch;
-      padding: 10px 14px 64px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      box-sizing: border-box;
     }
-    body.mode-landscape #viewportSection {
-      width: 100%;
-      height: clamp(220px, calc(var(--vw) - 116px), 420px);
-      min-height: 220px;
-      flex-shrink: 0;
-      border-radius: 24px;
+    body.mode-landscape .overlay-rotatable {
+      transform: rotate(90deg);
     }
-    body.mode-landscape #controlsSection {
-      width: 100%;
-      max-width: 820px;
-      margin: 0 auto;
+    body.mode-portrait .overlay-rotatable {
+      transform: none;
     }
 
     @keyframes startFlash { 0% { opacity: 0.96; } 100% { opacity: 0; } }
@@ -166,7 +129,7 @@
     #replayPoseCanvas.manual-active { pointer-events: auto; cursor: crosshair; }
   </style>
 </head>
-<body class="min-h-screen mode-landscape">
+<body class="min-h-screen mode-portrait">
   <div id="landscapeScrollHost">
     <div id="rotatableStage">
       <div id="compactHeader" class="flex flex-col gap-2">
@@ -179,7 +142,7 @@
             </div>
             <div>
               <h1 class="text-base font-black tracking-tight text-white leading-none">Sprint Çıkış Asistanı</h1>
-              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.49 • 01.01</p>
+              <p class="text-[11px] font-medium text-slate-400 mt-0.5">Ulaş Aygül • v7.50 • 01.01</p>
             </div>
           </div>
         </header>
@@ -212,7 +175,7 @@
           type="button"
           title="Ön / Arka Kamera Değiştir"
           aria-label="Ön / Arka Kamera Değiştir"
-          class="absolute top-3 left-3 z-20 w-9 h-9 rounded-full bg-black/65 border border-white/20 text-slate-100 hover:bg-black/85 active:scale-95 transition flex items-center justify-center backdrop-blur-[2px]"
+          class="overlay-rotatable absolute top-3 left-3 z-20 w-9 h-9 rounded-full bg-black/65 border border-white/20 text-slate-100 hover:bg-black/85 active:scale-95 flex items-center justify-center backdrop-blur-[2px]"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M7 16l-4-4m0 0l4-4m-4 4h18m-4 4l4 4m0 0l-4 4m4-4H3" />
@@ -223,17 +186,17 @@
           <button
             id="orientationOverlayBtn"
             type="button"
-            aria-pressed="true"
-            class="px-2.5 py-1 rounded-full bg-cyan-950/85 border border-cyan-400/70 text-[10px] font-extrabold text-cyan-200 hover:bg-cyan-900/90 active:scale-95 transition backdrop-blur-[2px]"
+            aria-pressed="false"
+            class="overlay-rotatable px-2.5 py-1 rounded-full bg-cyan-950/85 border border-cyan-400/70 text-[10px] font-extrabold text-cyan-200 hover:bg-cyan-900/90 active:scale-95 backdrop-blur-[2px]"
           >
-            <span id="overlayModeLabel">Yatay</span>
+            <span id="overlayModeLabel">Dikey</span>
           </button>
 
           <button
             id="liveAnalyzeToggleBtn"
             type="button"
             aria-pressed="true"
-            class="hidden px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-[10px] font-bold text-slate-200/85 hover:bg-black/75 active:scale-95 transition flex items-center gap-1.5 backdrop-blur-[2px]"
+            class="overlay-rotatable hidden px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-[10px] font-bold text-slate-200/85 hover:bg-black/75 active:scale-95 flex items-center gap-1.5 backdrop-blur-[2px]"
           >
             <span id="liveAnalyzeDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
             <span id="liveAnalyzeLabel">Analiz: Açık</span>
@@ -245,11 +208,11 @@
 
         <div id="cameraPlaceholder" class="absolute inset-0 bg-[#151c28]/95 flex flex-col items-center justify-center p-4 text-center z-10">
           <span id="modeBadge" class="mb-2 px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">
-            Yatay Mod · Sadece Ses
+            Dikey Mod · Sadece Ses
           </span>
           <p id="placeholderTitle" class="text-sm font-bold text-white mb-0.5">Kamera Hazır Değil</p>
-          <p id="placeholderDesc" class="text-[11px] text-slate-400 mb-3 max-w-[340px]">
-            Telefonu yan tutarak tam ekran çekim yapabilir veya aşağı kaydırıp kontrolleri kullanabilirsin.
+          <p id="placeholderDesc" class="text-[11px] text-slate-400 mb-3 max-w-[300px]">
+            Dikey çekim hazır. Yatay çekim için telefonu +90° çevirebilir veya sağ üstten butonları yatay alabilirsin.
           </p>
           <div class="flex flex-wrap items-center justify-center gap-2">
             <button id="startCameraBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black tracking-wide active:scale-95 transition shadow-lg">
@@ -437,7 +400,7 @@
         randomEnabled: true, minRandomDelay: 2.0, maxRandomDelay: 3.0,
         facingMode: 'environment', actualFps: null, lastHoldDurationSec: null,
         cameraLagMs: 280,
-        landscapeMode: true,
+        landscapeMode: false,
         poseOverlayEnabled: true, manualMode: false, manualPoints: [],
         phaseMode: 'auto',
         step1Captured: false, step1PeakScore: -999, step1PeakTime: 0, step1PeakLandmarks: null, step1DropCount: 0,
@@ -454,26 +417,7 @@
       let poseInstance = null, poseLoading = false, poseBusy = false, rafId = null;
       let lastLandmarks = null, lastSentTime = -1, lastSendMs = 0;
 
-      function updateViewportVars() {
-        const vv = window.visualViewport;
-        const w = vv ? vv.width : window.innerWidth;
-        const h = vv ? vv.height : window.innerHeight;
-        document.documentElement.style.setProperty('--vw', Math.round(w) + 'px');
-        document.documentElement.style.setProperty('--vh', Math.round(h) + 'px');
-      }
-
-      function getActiveRollDeg() { return 0; }
-
-      async function tryLockDeviceOrientation(mode) {
-        try {
-          if (screen.orientation && typeof screen.orientation.lock === 'function') {
-            await screen.orientation.lock(mode);
-          }
-        } catch (_) {}
-      }
-
       function syncOrientationUI() {
-        updateViewportVars();
         const isLand = state.landscapeMode;
         document.body.classList.toggle('mode-landscape', isLand);
         document.body.classList.toggle('mode-portrait', !isLand);
@@ -484,45 +428,14 @@
 
         if (oBtn) oBtn.setAttribute('aria-pressed', String(isLand));
         if (oLbl) oLbl.textContent = isLand ? 'Yatay' : 'Dikey';
-        if (badge) badge.textContent = (isLand ? 'Yatay Mod' : 'Dikey Mod') + ' · Sadece Ses';
+        if (badge) badge.textContent = (isLand ? 'Yatay Buton' : 'Dikey Mod') + ' · Sadece Ses';
       }
 
       function toggleOrientationMode() {
         state.landscapeMode = !state.landscapeMode;
         syncOrientationUI();
-        const stage = byId('rotatableStage');
-        if (stage) stage.scrollTop = 0;
         updatePhaseUI();
         resetStep1Tracker();
-        tryLockDeviceOrientation(state.landscapeMode ? 'landscape' : 'portrait');
-      }
-
-      function setupLandscapeTouchScroll() {
-        const stage = byId('rotatableStage');
-        if (!stage) return;
-        let lastY = null;
-        let draggingRange = false;
-
-        stage.addEventListener('touchstart', (e) => {
-          if (!state.landscapeMode) return;
-          if (e.touches.length > 1) { lastY = null; return; }
-          const t = e.target;
-          draggingRange = Boolean(t && t.tagName === 'INPUT' && t.type === 'range');
-          lastY = e.touches[0].clientY;
-        }, { passive: true });
-
-        stage.addEventListener('touchmove', (e) => {
-          if (!state.landscapeMode) return;
-          if (e.touches.length > 1) { e.preventDefault(); return; }
-          if (draggingRange || lastY === null) return;
-          const y = e.touches[0].clientY;
-          const dy = y - lastY;
-          lastY = y;
-          stage.scrollTop -= dy;
-          e.preventDefault();
-        }, { passive: false });
-
-        stage.addEventListener('touchend', () => { lastY = null; draggingRange = false; }, { passive: true });
       }
 
       function rotatePtToScene(pt, rollDeg) {
@@ -530,7 +443,7 @@
         const x = pt.x - 0.5, y = pt.y - 0.5;
         return rollDeg === -90 ? { x: -y + 0.5, y: x + 0.5, z: pt.z, visibility: pt.visibility } : pt;
       }
-      function toSceneLandmarks(lm) { const roll = getActiveRollDeg(); return (!lm || !roll) ? lm : lm.map((p) => rotatePtToScene(p, roll)); }
+      function toSceneLandmarks(lm) { return lm; }
 
       function showToast(msg, variant = 'info') {
         const box = byId('toastBox'), txt = byId('toastText'); if (!box || !txt) return;
@@ -728,7 +641,7 @@
         clearFreeze(); state.step1Captured = false; state.step1PeakScore = -999; state.step1PeakTime = 0; state.step1PeakLandmarks = null; state.step1DropCount = 0; updatePhaseUI();
       }
       function updatePhaseUI() {
-        const tag = state.landscapeMode ? 'Yatay (+90°)' : 'Dikey (0°)';
+        const tag = state.landscapeMode ? 'Yatay Buton' : 'Dikey Mod';
         if (byId('phaseNotePill')) byId('phaseNotePill').textContent = (state.step1Captured ? '1. Adım Yakalandı · ' : '180° Ext · 45° Gövde · ') + tag;
         document.querySelectorAll('.phase-opt').forEach((b) => {
           const active = b.dataset.phase === state.phaseMode;
@@ -872,7 +785,7 @@
         const on = state.poseOverlayEnabled, liveBtn = byId('liveAnalyzeToggleBtn'), modalBtn = byId('modalAnalyzeToggleBtn');
         if (liveBtn) {
           liveBtn.setAttribute('aria-pressed', String(on));
-          liveBtn.className = (mediaStream ? '' : 'hidden ') + 'px-2.5 py-1 rounded-full ' + (on ? 'bg-emerald-950/75 border-emerald-400/60 text-emerald-200' : 'bg-black/55 border-white/15 text-slate-300') + ' border text-[10px] font-bold flex items-center gap-1.5 backdrop-blur-[2px]';
+          liveBtn.className = (mediaStream ? '' : 'hidden ') + 'overlay-rotatable px-2.5 py-1 rounded-full ' + (on ? 'bg-emerald-950/75 border-emerald-400/60 text-emerald-200' : 'bg-black/55 border-white/15 text-slate-300') + ' border text-[10px] font-bold flex items-center gap-1.5 backdrop-blur-[2px]';
           byId('liveAnalyzeDot').className = on ? 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block' : 'w-1.5 h-1.5 rounded-full bg-slate-400 inline-block';
           byId('liveAnalyzeLabel').textContent = on ? 'Analiz: Açık' : 'Analiz: Kapalı';
         }
@@ -1003,9 +916,6 @@
         } catch (e) { showToast('Kamera açılamadı.', 'warning'); }
       }
 
-      window.addEventListener('resize', updateViewportVars);
-      if (window.visualViewport) window.visualViewport.addEventListener('resize', updateViewportVars);
-
       byId('dismissToastBtn').onclick = () => byId('toastBox').classList.add('hidden');
       byId('startCameraBtn').onclick = startCamera;
       byId('flipCameraCornerBtn').onclick = () => {
@@ -1064,7 +974,6 @@
         byId('modalScrubber').oninput = (e) => { clearFreeze(); if (rv.duration > 0) rv.currentTime = (Number(e.target.value) / 100) * rv.duration; };
       }
 
-      setupLandscapeTouchScroll();
       syncOrientationUI(); syncAnalyzeUI(); updatePhaseUI();
     })();
   </script>
